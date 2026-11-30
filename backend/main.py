@@ -1,52 +1,18 @@
-from datetime import datetime, timezone
+from fastapi import FastAPI
 
-from fastapi import FastAPI, HTTPException
-
+# Vercel Services mounts this app at /svc/api (see vercel.json rewrites),
+# and the incoming path keeps that prefix, so routes declare it explicitly.
+API_PREFIX = "/svc/api"
 
 app = FastAPI(
-    title="Next.js + FastAPI Services Demo",
-    description="Minimal backend service mounted under /svc/api on Vercel Services",
-    version="1.0.0"
+    title="Promo Intake API",
+    description="Validation pipeline for the weekly promotions CSV.",
+    version="0.1.0",
+    docs_url=f"{API_PREFIX}/docs",
+    openapi_url=f"{API_PREFIX}/openapi.json",
 )
 
-SAMPLE_ITEMS = [
-    {"id": 1, "name": "Service Item 1", "value": 100},
-    {"id": 2, "name": "Service Item 2", "value": 200},
-    {"id": 3, "name": "Service Item 3", "value": 300},
-]
 
-
-@app.get("/svc/api")
-def read_root():
-    return {
-        "message": "FastAPI service is running",
-        "mountedAt": "/svc/api",
-        "docs": "/svc/api/docs",
-    }
-
-
-@app.get("/svc/api/status")
-def get_status():
-    return {
-        "service": "backend",
-        "framework": "fastapi",
-        "mountedAt": "/svc/api",
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-    }
-
-
-@app.get("/svc/api/items")
-def get_items():
-    return {
-        "items": SAMPLE_ITEMS,
-        "count": len(SAMPLE_ITEMS),
-    }
-
-
-@app.get("/svc/api/items/{item_id}")
-def get_item(item_id: int):
-    item = next((value for value in SAMPLE_ITEMS if value["id"] == item_id), None)
-    if item is None:
-        raise HTTPException(status_code=404, detail="Item not found")
-
-    return {"item": item}
+@app.get(f"{API_PREFIX}/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
