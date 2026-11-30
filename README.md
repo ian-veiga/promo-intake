@@ -32,7 +32,7 @@ cd frontend && npm run dev         # http://localhost:3000
 Tests and checks:
 
 ```bash
-cd backend && uv run python -m pytest -q
+cd backend && uv run python -X utf8 -m pytest -q
 cd frontend && npm run lint && npm run build
 ```
 

@@ -429,3 +429,11 @@ Plan metrics (Q4 of the plan): % of rows registered with no human action; hours 
 - Discount is measured against `products.current_price`.
 - A branch with `situacao = inativa` cannot receive promotions.
 - `id_linha` is not trusted as unique; identity is (upload, line number).
+- Description match (code recovery and `description_mismatch`) is exact after trimming, collapsing spaces and ignoring case. No fuzzy matching in rules; fuzzy suggestions are the AI's job (§7.3).
+- Every applicable reason is recorded on every row, rejected ones included (that is how P-011 etc. also carry `price_below_cost`). Only `conflict_in_file` / `conflict_existing` skip rows that already have a reject reason.
+- `duplicate_in_file` marks the later row(s); the first occurrence is judged on its own (P-048 registered, P-071 rejected).
+- Date ranges are inclusive on both ends, matching `daterange(start, end, '[]')` in the DB.
+- When the code is recovered from the description, price checks use the suggested product.
+- `start_in_past` is only checked when the promotion is not already expired (the two are exclusive by definition).
+- Ambiguous prices such as `1.234` (thousands or decimals?) are not read by rules.
+- Header aliases deliberately exclude `produto` and `cod` (they often hold the product name); such files go to the confirmed mapping step.

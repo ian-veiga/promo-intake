@@ -20,7 +20,7 @@ npx vercel dev                             # run both services locally (needs Wi
 # Windows without Developer Mode: two terminals; Next proxies /svc/api/* to :8000 in dev only
 cd backend && uv run python -m uvicorn main:app --port 8000
 cd frontend && npm run dev                 # http://localhost:3000
-cd backend && uv run python -m pytest -q   # must pass before every commit touching backend/ (python -m: Windows blocks the pytest.exe shim)
+cd backend && uv run python -X utf8 -m pytest -q   # must pass before every commit touching backend/ (python -m: Windows blocks the pytest.exe shim; uv run: system python lacks deps)
 cd frontend && npm run lint && npm run build
 supabase db push                           # apply migrations (or paste into SQL editor)
 ```

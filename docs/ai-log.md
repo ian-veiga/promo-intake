@@ -29,6 +29,21 @@ Required deliverable. Records the AI tools used, the main prompts, and every tim
 - **How it was noticed:** the dev server log, and reading `git diff .gitignore` after linking.
 - **What was done:** reverted the `.gitignore` change (the existing rules already cover `.env.local` and `.vercel/`). Added a development-only rewrite in `frontend/next.config.ts` that forwards `/svc/api/*` to uvicorn on :8000, so local dev doesn't need symlink rights. Production routing still comes only from `vercel.json`. Checked `/` and `/svc/api/health` through port 3000.
 
+### 2026-12-01 · `make_reason(code, **facts)` clashed with a fact named `code`
+- **What happened:** the first run of the fixture crashed with `make_reason() got multiple values for argument 'code'`, because `product_not_found` has a `{code}` placeholder.
+- **How it was noticed:** the fixture run before committing `validate.py`.
+- **What was done:** made the parameter positional-only (`def make_reason(code, /, **values)`) in a separate `fix(reasons)` commit.
+
+### 2026-12-01 · Wrong count of reason codes in the plan
+- **What happened:** the plan said "one test per reason code (22)". SPEC §5.4 has 23 (13 reject + 10 review).
+- **How it was noticed:** `len(CATALOGUE)` printed 23.
+- **What was done:** `test_every_reason_code_has_a_test` compares the covered codes against `CATALOGUE` itself, so the count is never hand-typed.
+
+### 2026-12-01 · Ambiguous aliases and price formats removed before commit
+- **What happened:** the first draft mapped the header `produto` (and `cod`) to `cod_produto`, and read `1.234` as 1234. Both are guesses: a "Produto" column often holds the name, and `1.234` could be decimals.
+- **How it was noticed:** by reviewing the draft against CLAUDE.md rule 2 ("the AI reads, it never corrects"; the same applies to rules) and SPEC §5.3's accepted list.
+- **What was done:** removed both. Such files go to the confirmed-mapping step or get `price_invalid`. Recorded in SPEC §16.
+
 ## Validated by hand
 
 - (fill in as we go)
