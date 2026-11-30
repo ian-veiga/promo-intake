@@ -133,7 +133,7 @@ def discount_pct(current_price: Decimal, price: Decimal) -> int:
     return int(pct.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
-def make_reason(code: str, **values: object) -> Reason:
+def make_reason(code: str, /, **values: object) -> Reason:
     """Build a Reason; `values` fill the message template and become the facts."""
     try:
         definition = CATALOGUE[code]
