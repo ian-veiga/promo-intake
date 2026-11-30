@@ -34,7 +34,7 @@ supabase db push                           # apply migrations (or paste into SQL
 5. **Read CSV cells as text.** No pandas type inference. Open files with `utf-8-sig` first (the provided files have a BOM), then `cp1252`.
 6. **Every dashboard number comes from SQL in `supabase/migrations/`.** No totals computed in TypeScript or by the AI.
 7. **Never store time-dependent state.** "In effect / scheduled / ended" is calculated from dates in `America/Recife`, never UTC.
-8. **Database access is server-side only**, with the service-role key. No Supabase client in the browser, no `NEXT_PUBLIC_` secrets. RLS on, no anon policies.
+8. **Database access is server-side only**, with the Supabase secret key (`SUPABASE_SECRET_KEY`). No Supabase client in the browser, no `NEXT_PUBLIC_` secrets. RLS on, no anon policies.
 9. **Secrets live in environment variables only.** Never write keys in code, README, tests, logs or commit messages. `.env*` stays git-ignored; keep `.env.example` with names only.
 10. **Writes go through Postgres functions** (`ingest_upload`, `approve_row`, `reject_row`) so each action is one transaction. Never bypass a DB constraint error; it means a bug upstream.
 

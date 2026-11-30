@@ -59,7 +59,7 @@ Browser renders three lists + dashboard
 
 - Start from Vercel's official **Next.js + FastAPI starter** (Vercel Services monorepo: `frontend/` + `backend/`). Read its README before scaffolding; follow its current conventions. Fallback if Services fights you on the Hobby plan: the classic pattern with FastAPI in `/api` and a `next.config` rewrite.
 - Scaffolded from `vercel/examples` → `services/nextjs-fastapi` (public-backend variant). `vercel.json` rewrites `/svc/api/*` to the FastAPI service and everything else to Next.js; FastAPI routes keep the `/svc/api` prefix. The browser calls `/svc/api/process` directly (same origin, no CORS).
-- **All database access is server-side** (FastAPI and Next.js server routes/components) using the service-role key. Nothing in the browser talks to Supabase. RLS enabled on every table with no anon policies.
+- **All database access is server-side** (FastAPI and Next.js server routes/components) using the Supabase secret key (`SUPABASE_SECRET_KEY`, `sb_secret_…`, which bypasses RLS). Nothing in the browser talks to Supabase. RLS enabled on every table with no anon policies.
 
 ### Repository layout
 
@@ -366,9 +366,9 @@ Max upload 2 MB, `.csv` only.
 
 ## 11. Security and configuration
 
-- `.env.example` with names only: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`.
+- `.env.example` with names only: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`.
 - No `NEXT_PUBLIC_` secrets. `.env*` in `.gitignore` from the first commit.
-- RLS on, no anon policies. Service-role key only on the server.
+- RLS on, no anon policies. Secret key (`SUPABASE_SECRET_KEY`) only on the server; never the publishable key for data access.
 - Before submitting: scan git history for keys (`git log -p | grep -iE "sk-|eyJ"`).
 
 ---
