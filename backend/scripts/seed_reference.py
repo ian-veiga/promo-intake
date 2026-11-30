@@ -159,7 +159,7 @@ def main() -> int:
         return 1
 
     active = sum(1 for b in branches if b["is_active"])
-    print(f"branches: {len(branches)} ({active} ativas, {len(branches) - active} inativas) · products: {len(products)}")
+    print(f"branches: {len(branches)} ({active} ativas, {len(branches) - active} inativas) | products: {len(products)}")
     return 0
 
 
