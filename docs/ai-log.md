@@ -24,6 +24,11 @@ Required deliverable. Records the AI tools used, the main prompts, and every tim
 - **How it was noticed:** the command error.
 - **What was done:** run it as `uv run python -m pytest -q`, and updated CLAUDE.md's command list to match.
 
+### 2026-11-30 · `vercel dev` fails on Windows
+- **What happened:** `vercel dev` crashed with `EPERM: operation not permitted, symlink …` while installing its builders. Also, `vercel link` appended `.env*` to the end of `.gitignore`, after the `!.env.example` exception, which would have ignored `.env.example`.
+- **How it was noticed:** the dev server log, and reading `git diff .gitignore` after linking.
+- **What was done:** reverted the `.gitignore` change (the existing rules already cover `.env.local` and `.vercel/`). Added a development-only rewrite in `frontend/next.config.ts` that forwards `/svc/api/*` to uvicorn on :8000, so local dev doesn't need symlink rights. Production routing still comes only from `vercel.json`. Checked `/` and `/svc/api/health` through port 3000.
+
 ## Validated by hand
 
 - (fill in as we go)

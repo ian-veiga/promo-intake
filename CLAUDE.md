@@ -16,7 +16,10 @@ Promo Intake: upload a weekly promotions CSV, sort each row into registered / re
 Keep these accurate. Vercel CLI is used via `npx vercel` (not installed globally).
 
 ```bash
-npx vercel dev                             # run both services locally (http://localhost:3000, API at /svc/api/*)
+npx vercel dev                             # run both services locally (needs Windows Developer Mode for symlinks)
+# Windows without Developer Mode: two terminals; Next proxies /svc/api/* to :8000 in dev only
+cd backend && uv run python -m uvicorn main:app --port 8000
+cd frontend && npm run dev                 # http://localhost:3000
 cd backend && uv run python -m pytest -q   # must pass before every commit touching backend/ (python -m: Windows blocks the pytest.exe shim)
 cd frontend && npm run lint && npm run build
 supabase db push                           # apply migrations (or paste into SQL editor)

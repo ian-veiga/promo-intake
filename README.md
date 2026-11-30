@@ -22,6 +22,13 @@ cd frontend && npm ci && cd ..
 npx vercel dev                    # http://localhost:3000 ; API at /svc/api/health
 ```
 
+On Windows, `vercel dev` needs Developer Mode (it creates symlinks). Without it, run the two services separately; in development Next.js forwards `/svc/api/*` to FastAPI on port 8000:
+
+```bash
+cd backend && uv run python -m uvicorn main:app --port 8000
+cd frontend && npm run dev         # http://localhost:3000
+```
+
 Tests and checks:
 
 ```bash
