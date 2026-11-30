@@ -13,11 +13,11 @@ Promo Intake: upload a weekly promotions CSV, sort each row into registered / re
 
 ## Commands
 
-Fill these in once scaffolding exists; keep them accurate.
+Keep these accurate. Vercel CLI is used via `npx vercel` (not installed globally).
 
 ```bash
-vercel dev                                 # run both services locally
-cd backend && pytest -q                    # must pass before every commit touching backend/
+npx vercel dev                             # run both services locally (http://localhost:3000, API at /svc/api/*)
+cd backend && uv run python -m pytest -q   # must pass before every commit touching backend/ (python -m: Windows blocks the pytest.exe shim)
 cd frontend && npm run lint && npm run build
 supabase db push                           # apply migrations (or paste into SQL editor)
 ```

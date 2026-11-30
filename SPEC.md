@@ -45,19 +45,20 @@ Public link, no login (allowed at this level).
 Browser (Next.js page)
    │ 1. upload CSV + "data de recebimento"
    ▼
-FastAPI  POST /process ──► read → map columns → normalize → validate → classify
+FastAPI  POST /svc/api/process ──► read → map columns → normalize → validate → classify
    │                         (pure Python, no AI unless input is unreadable)
    │ 2. one RPC call: ingest_upload(payload)  ── single transaction
    ▼
 Supabase Postgres: products, branches, uploads, received_rows, row_reasons,
                    registered_promotions, v_active_promotions, dashboard functions
    ▲
-   │ 3. FastAPI POST /enrich/{upload_id}  (AI explanations; optional, async to the user)
+   │ 3. FastAPI POST /svc/api/enrich/{upload_id}  (AI explanations; optional, async to the user)
    │ 4. Next.js server routes: approve/reject via RPC, dashboard queries
 Browser renders three lists + dashboard
 ```
 
 - Start from Vercel's official **Next.js + FastAPI starter** (Vercel Services monorepo: `frontend/` + `backend/`). Read its README before scaffolding; follow its current conventions. Fallback if Services fights you on the Hobby plan: the classic pattern with FastAPI in `/api` and a `next.config` rewrite.
+- Scaffolded from `vercel/examples` → `services/nextjs-fastapi` (public-backend variant). `vercel.json` rewrites `/svc/api/*` to the FastAPI service and everything else to Next.js; FastAPI routes keep the `/svc/api` prefix. The browser calls `/svc/api/process` directly (same origin, no CORS).
 - **All database access is server-side** (FastAPI and Next.js server routes/components) using the service-role key. Nothing in the browser talks to Supabase. RLS enabled on every table with no anon policies.
 
 ### Repository layout
@@ -65,7 +66,7 @@ Browser renders three lists + dashboard
 ```
 frontend/                 Next.js App Router, TypeScript, Tailwind
 backend/
-  app/main.py             FastAPI routes: /process, /enrich/{upload_id}, /health
+  main.py                 FastAPI app (Vercel entrypoint main:app): /svc/api/process, /svc/api/enrich/{upload_id}, /svc/api/health
   app/reader.py           encoding, delimiter, header mapping
   app/normalize.py        cell-level parsing (price, date, codes)
   app/validate.py         PURE function: rows + reference data -> results. No I/O.
@@ -272,7 +273,7 @@ One RPC `ingest_upload(payload)`. Registered rows go into `registered_promotions
 
 ### 5.6 Enrich (AI, after saving)
 
-The front end shows the three lists immediately, then calls `POST /enrich/{upload_id}`. Explanations fill in as they arrive. Failure leaves `ai_explanation` null and the UI shows the fixed message.
+The front end shows the three lists immediately, then calls `POST /svc/api/enrich/{upload_id}`. Explanations fill in as they arrive. Failure leaves `ai_explanation` null and the UI shows the fixed message.
 
 ---
 
@@ -353,9 +354,9 @@ Filters: upload (all / one), branch, product, period. Period = rows whose promot
 
 | Method | Path | Who | Does |
 |--------|------|-----|------|
-| POST | `/process` | FastAPI | multipart file + `received_on` (+ optional confirmed mapping). Returns `{needs_confirmation, mapping, preview}` or `{upload_id, counts}` |
-| POST | `/enrich/{upload_id}` | FastAPI | AI explanations + suggestions; idempotent |
-| GET | `/health` | FastAPI | liveness |
+| POST | `/svc/api/process` | FastAPI | multipart file + `received_on` (+ optional confirmed mapping). Returns `{needs_confirmation, mapping, preview}` or `{upload_id, counts}` |
+| POST | `/svc/api/enrich/{upload_id}` | FastAPI | AI explanations + suggestions; idempotent |
+| GET | `/svc/api/health` | FastAPI | liveness |
 | POST | `/api/rows/{id}/approve` | Next.js | RPC `approve_row` |
 | POST | `/api/rows/{id}/reject` | Next.js | RPC `reject_row` |
 
