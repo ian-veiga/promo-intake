@@ -64,6 +64,11 @@ Required deliverable. Records the AI tools used, the main prompts, and every tim
 - **How it was noticed:** reviewing the diff before running it.
 - **What was done:** rewrote that block (normalize, then load reference data, then validate, then ingest) before the first commit. Covered by `tests/test_process.py`.
 
+### 2026-12-01 · Wrong prediction for the branch insight
+- **What happened:** before migration 006 I told Ian the insight would show "F06 Mossoró (60,7%)". After applying it, the dashboard showed **F05 Natal Ponta Negra (66,7%)**.
+- **How it was noticed:** I checked `dashboard_branch_exception_rate()` in the database and the live page after the migration.
+- **What was done:** found the cause: the F06 number came from the dashboard **filtered by F06**, where F06 was the only branch listed. Told Ian the right answer with the full ranking from SQL. Lesson: quote a dashboard number only from the unfiltered query that produces it.
+
 ## Validated by hand
 
 - (fill in as we go)
