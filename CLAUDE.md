@@ -29,7 +29,7 @@ supabase db push                           # apply migrations (or paste into SQL
 
 1. **The AI never decides a row's status.** Status comes only from `validate.py` rules. AI output may only (a) read values rules couldn't read, (b) propose a column mapping the user confirms, (c) write explanations, (d) suggest a product for ambiguous rows. Any AI-read value sends the row to review.
 2. **The AI reads, it never corrects.** Never send a readable-but-invalid value (e.g. branch `F0A`) to the AI. Rules reject it.
-3. **Every AI output is checked by code** (JSON schema, allowed values, numbers must exist in `facts`). On failure, timeout or missing key: fall back to fixed messages. Uploads must work with `ANTHROPIC_API_KEY` unset.
+3. **Every AI output is checked by code** (JSON schema, allowed values, numbers must exist in `facts`). On failure, timeout or missing key: fall back to fixed messages. Uploads must work with `OPENAI_API_KEY` unset.
 4. **`validate.py` is a pure function.** No database, network or AI calls inside it. Reference data is passed in.
 5. **Read CSV cells as text.** No pandas type inference. Open files with `utf-8-sig` first (the provided files have a BOM), then `cp1252`.
 6. **Every dashboard number comes from SQL in `supabase/migrations/`.** No totals computed in TypeScript or by the AI.
@@ -53,7 +53,7 @@ supabase db push                           # apply migrations (or paste into SQL
 ## Working style
 
 - **Small commits, often** (the commit history is evaluated). One logical change per commit, Conventional Commits style (`feat(validate): reject inactive branches`).
-- Before writing code for a library you haven't checked in this session (Supabase client, FastAPI on Vercel, Anthropic SDK), check its current docs. Don't rely on memory of old APIs.
+- Before writing code for a library you haven't checked in this session (Supabase client, FastAPI on Vercel, OpenAI SDK), check its current docs. Don't rely on memory of old APIs.
 - Don't add features outside SPEC.md (no login, no editing/cancelling, no extra pages). If something seems needed, propose it first.
 - When you were wrong about something (a wrong API, a bug you introduced, a number that didn't match), add an entry to `docs/ai-log.md`: what happened, how it was noticed, what was done. This file is a required deliverable.
 

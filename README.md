@@ -33,7 +33,7 @@ Browser ── POST /svc/api/enrich/{id} ──► AI explanations, checked by c
 | Reading a value no rule can read ("1º de dezembro") | AI | The row always goes to **review**; a readable-but-wrong value (`F0A`) is never sent to the AI |
 | Suggesting a product for a description that does not match | AI | The code must exist in the catalog; the suggestion is shown, **never applied** |
 
-If the AI fails, times out (20 s, 1 retry), refuses, returns invalid JSON, or `ANTHROPIC_API_KEY` is unset, the upload still works and the fixed messages are shown. Model: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`).
+If the AI fails, times out (20 s, 1 retry), refuses, returns invalid JSON, or `OPENAI_API_KEY` is unset, the upload still works and the fixed messages are shown. Provider: OpenAI Responses API with a strict JSON schema; model `OPENAI_MODEL` (default `gpt-6-luna`).
 
 ## Why Supabase
 
@@ -44,7 +44,7 @@ A managed Postgres provides real constraints (exclusion constraint, FKs, checks)
 Requirements: Node 20+, [uv](https://docs.astral.sh/uv/), a Supabase project with the migrations applied.
 
 ```bash
-cp .env.example .env.local          # fill in SUPABASE_URL, SUPABASE_SECRET_KEY (+ optional ANTHROPIC_*)
+cp .env.example .env.local          # fill in SUPABASE_URL, SUPABASE_SECRET_KEY (+ optional OPENAI_*)
 # apply supabase/migrations/*.sql in order (supabase db push, or paste into the SQL editor)
 cd backend && uv run --env-file ../.env.local python scripts/seed_reference.py   # products + branches
 cd frontend && npm ci

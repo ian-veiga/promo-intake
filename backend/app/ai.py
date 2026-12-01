@@ -1,8 +1,9 @@
 """AI helpers (SPEC §7). The AI reads, explains and suggests; it never decides a status.
 
-Every output is checked by code before use. Any failure (no key, SDK unavailable,
-timeout, refusal, bad JSON, unknown number, unknown code) returns None / {} and the
-caller keeps the fixed messages. Uploads work with ANTHROPIC_API_KEY unset.
+Provider: OpenAI (Responses API, strict JSON schema). Every output is checked by code
+before use. Any failure (no key, SDK unavailable, timeout, refusal, incomplete, bad JSON,
+unknown number, unknown code) returns None / {} and the caller keeps the fixed messages.
+Uploads work with OPENAI_API_KEY unset.
 """
 
 from __future__ import annotations
@@ -23,73 +24,74 @@ from app.reader import FIELD_LABELS, REQUIRED_FIELDS
 
 logger = logging.getLogger("promo_intake.ai")
 
-DEFAULT_MODEL = "claude-haiku-5-5"
+DEFAULT_MODEL = "gpt-6-luna"  # OpenAI's most efficient model for focused, high-volume tasks
 TIMEOUT_S = 20.0
 MAX_RETRIES = 1
 EXPLANATION_MAX_CHARS = 240
 EXPLAIN_CHUNK = 25  # rows per call; chunks run in parallel to stay within the timeout
 
 
-# --- client ---------------------------------------------------------------------
+# --- client (OpenAI Responses API) --------------------------------------------------
 
 
 def enabled() -> bool:
-    return bool(os.environ.get("ANTHROPIC_API_KEY"))
+    return bool(os.environ.get("OPENAI_API_KEY"))
 
 
 def _model() -> str:
-    return os.environ.get("ANTHROPIC_MODEL") or DEFAULT_MODEL
+    return os.environ.get("OPENAI_MODEL") or DEFAULT_MODEL
 
 
-def _client():  # -> anthropic.Anthropic | None
+def _client():  # -> openai.OpenAI | None
     if not enabled():
         return None
     try:
-        import anthropic  # imported lazily: AI is optional and must never break uploads
+        import openai  # imported lazily: AI is optional and must never break uploads
     except ImportError as exc:
-        logger.warning("anthropic SDK unavailable, AI disabled: %s", exc)
+        logger.warning("openai SDK unavailable, AI disabled: %s", exc)
         return None
-    return anthropic.Anthropic(timeout=TIMEOUT_S, max_retries=MAX_RETRIES)
+    return openai.OpenAI(timeout=TIMEOUT_S, max_retries=MAX_RETRIES)
 
 
 def _ask_json(system: str, user: str, schema: dict[str, Any], max_tokens: int) -> Any | None:
-    """One structured-output call. Returns parsed JSON or None on any failure."""
+    """One strict structured-output call. Returns parsed JSON or None on any failure."""
     client = _client()
     if client is None:
         return None
-    import anthropic
+    import openai
 
     try:
-        response = client.messages.create(
+        response = client.responses.create(
             model=_model(),
-            max_tokens=max_tokens,
-            system=system,
-            messages=[{"role": "user", "content": user}],
-            output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema}},
+            input=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            text={"format": {"type": "json_schema", "name": "resposta", "schema": schema, "strict": True}},
+            max_output_tokens=max_tokens,
         )
-    except anthropic.APITimeoutError:
+    except openai.APITimeoutError:
         logger.warning("AI timeout after %ss", TIMEOUT_S)
         return None
-    except anthropic.RateLimitError:
+    except openai.RateLimitError:
         logger.warning("AI rate limited")
         return None
-    except anthropic.APIStatusError as exc:
-        logger.warning("AI API error %s: %s", exc.status_code, exc.message)
+    except openai.APIStatusError as exc:
+        logger.warning("AI API error %s (request %s)", exc.status_code, exc.request_id)
         return None
-    except anthropic.APIConnectionError as exc:
+    except openai.APIConnectionError as exc:
         logger.warning("AI connection error: %s", exc)
         return None
 
-    if response.stop_reason != "end_turn":
-        logger.warning("AI stopped with %s (request %s)", response.stop_reason, response._request_id)
+    if response.status != "completed":
+        reason = getattr(response.incomplete_details, "reason", None)
+        logger.warning("AI response %s (%s)", response.status, reason)
         return None
-    text = next((b.text for b in response.content if b.type == "text"), None)
-    if text is None:
+    message = next((item for item in response.output if item.type == "message"), None)
+    if message is not None and any(part.type == "refusal" for part in message.content):
+        logger.warning("AI refused the request")
         return None
     try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        logger.warning("AI returned invalid JSON (request %s)", response._request_id)
+        return json.loads(response.output_text)
+    except (json.JSONDecodeError, TypeError):
+        logger.warning("AI returned invalid JSON")
         return None
 
 
@@ -168,7 +170,7 @@ _EXPLAIN_SCHEMA = {
                 "properties": {
                     "row_id": {"type": "integer"},
                     "explicacao": {"type": "string"},
-                    "codigo_sugerido": {"type": ["string", "null"]},
+                    "codigo_sugerido": {"anyOf": [{"type": "string"}, {"type": "null"}]},
                 },
                 "required": ["row_id", "explicacao", "codigo_sugerido"],
                 "additionalProperties": False,
@@ -336,7 +338,7 @@ def read_values(cells: list[UnreadableCell], received_on: date) -> dict[str, Dec
                 "type": "array",
                 "items": {
                     "type": "object",
-                    "properties": {"id": {"type": "string"}, "valor": {"type": ["string", "null"]}},
+                    "properties": {"id": {"type": "string"}, "valor": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
                     "required": ["id", "valor"],
                     "additionalProperties": False,
                 },

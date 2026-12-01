@@ -22,7 +22,7 @@ CATALOG = {
 def ai_on(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     """Pretend a key is set and script the model's JSON answers."""
     answers: list[Any] = []
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key-not-real")
     monkeypatch.setattr(ai, "_ask_json", lambda system, user, schema, max_tokens: answers.pop(0) if answers else None)
     return answers
 
@@ -87,7 +87,7 @@ def test_explain_falls_back_on_failure(ai_on: list[Any]) -> None:
 
 
 def test_no_key_means_no_call(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setattr(ai, "_ask_json", lambda *a, **k: pytest.fail("must not call the API without a key"))
     assert ai.explain([_row()], CATALOG) == {}
     assert ai.propose_mapping(["a"], [["1"]]) is None
@@ -95,7 +95,7 @@ def test_no_key_means_no_call(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_enrich_endpoint_without_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     response = TestClient(main.app).post("/svc/api/enrich/1")
     assert response.status_code == 200 and response.json()["ai"] == "disabled"
 

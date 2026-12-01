@@ -15,7 +15,7 @@ FIX = Path(__file__).parent / "fixtures"
 
 @pytest.fixture(autouse=True)
 def no_ai(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
 
 def _statuses(fake: dict[str, Any]) -> dict[str, str]:

@@ -8,7 +8,7 @@ dependencies = [
   "httpx>=0.28",
   "python-multipart>=0.0.20",
   "tzdata>=2025.1",
-  "anthropic>=1.0",
+  "openai>=2.0",
 ]
 
 [dependency-groups]

@@ -5,7 +5,7 @@ Required deliverable. Records the AI tools used, the main prompts, and every tim
 ## Tools and models
 
 - Claude Code (Claude Opus 5.5) for planning, scaffolding and code, guided by `CLAUDE.md` and `SPEC.md`.
-- App runtime AI: Anthropic API, model set by `ANTHROPIC_MODEL` (see SPEC §7). Not wired up yet.
+- App runtime AI: OpenAI Responses API, model set by `OPENAI_MODEL` (default `gpt-6-luna`, see SPEC §7). Started on the Anthropic SDK; switched to OpenAI on 01/12 because Ian already had credit there. Only `backend/app/ai.py` changed: prompts, schemas and code checks are the same.
 
 ## Mistakes and corrections
 
@@ -54,7 +54,7 @@ Required deliverable. Records the AI tools used, the main prompts, and every tim
 - **How it was noticed:** error lines in the build output, even though the build "succeeded".
 - **What was done:** `await connection()` at the start of every component that reads the database. They are all inside `<Suspense>`, as the bundled Next.js docs require.
 
-### 2026-12-01 · Anthropic SDK blocked locally by Windows Application Control
+### 2026-12-01 · Anthropic SDK blocked locally by Windows Application Control (before the switch to OpenAI)
 - **What happened:** importing `anthropic` failed on this machine: the native `jiter` DLL is blocked by policy.
 - **How it was noticed:** a smoke import after `uv sync`.
 - **What was done:** `ai.py` imports the SDK lazily, and an import failure turns AI off (fixed messages), as SPEC D10 already requires. AI tests replace the model call with scripted JSON. Real calls are checked on Vercel (Linux).

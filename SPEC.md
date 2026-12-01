@@ -71,7 +71,7 @@ backend/
   app/normalize.py        cell-level parsing (price, date, codes)
   app/validate.py         PURE function: rows + reference data -> results. No I/O.
   app/reasons.py          reason codes, severities, priorities, pt-BR messages
-  app/ai.py               Anthropic calls, output checks, fallbacks
+  app/ai.py               OpenAI calls (Responses API, strict JSON schema), output checks, fallbacks
   app/db.py               Supabase client, ingest RPC
   tests/                  pytest; fixtures incl. messy files for rehearsal
 supabase/migrations/      all schema, views, functions (SQL, versioned)
@@ -299,7 +299,7 @@ If a rule change alters these lists, stop and get Ian's explicit OK before updat
 
 ## 7. AI usage
 
-Model: small/cheap Claude model via `ANTHROPIC_MODEL` env var (e.g. `claude-haiku-5-5`; check the console for the current id). Key in `ANTHROPIC_API_KEY`. **Spending limit set in the Anthropic Console.** Timeout 20 s, 1 retry, then fallback.
+Provider: **OpenAI** (changed from Anthropic on 01/12: Ian already has credit there). Model: small/cheap model via `OPENAI_MODEL` env var (default `gpt-6-luna`, "most efficient model for focused, high-volume tasks" on the OpenAI models page). Key in `OPENAI_API_KEY`. **Spending limit set in the OpenAI dashboard.** Responses API with a strict JSON schema. Timeout 20 s, 1 retry, then fallback. Nothing else in this section changes: the provider is behind `backend/app/ai.py` only.
 
 Every AI output is **checked by code** before use.
 
@@ -366,7 +366,7 @@ Max upload 2 MB, `.csv` only.
 
 ## 11. Security and configuration
 
-- `.env.example` with names only: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`.
+- `.env.example` with names only: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `OPENAI_API_KEY`, `OPENAI_MODEL`.
 - No `NEXT_PUBLIC_` secrets. `.env*` in `.gitignore` from the first commit.
 - RLS on, no anon policies. Secret key (`SUPABASE_SECRET_KEY`) only on the server; never the publishable key for data access.
 - Before submitting: scan git history for keys (`git log -p | grep -iE "sk-|eyJ"`).
