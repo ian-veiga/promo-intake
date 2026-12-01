@@ -112,3 +112,27 @@ def approve_row(row_id: int, note: str | None) -> dict[str, Any]:
 
 def reject_row(row_id: int, note: str) -> dict[str, Any]:
     return _rpc("reject_row", {"p_row_id": row_id, "p_note": note}, "rejeitar a linha")
+
+
+def rows_for_enrich(upload_id: int) -> list[dict[str, Any]]:
+    """Review/rejected rows of an upload with their reasons (for AI explanations)."""
+    with _client() as client:
+        return _get(client, "/received_rows", {
+            "select": "id,source_row_id,line_number,product_code,description,branch_code,promo_price,"
+                      "start_date,end_date,requester,status,primary_reason,raw,"
+                      "row_reasons(id,code,priority,message,facts,ai_explanation)",
+            "upload_id": f"eq.{upload_id}",
+            "status": "neq.registered",
+            "order": "line_number.asc",
+        })
+
+
+def catalog() -> dict[str, dict[str, Any]]:
+    with _client() as client:
+        rows = _get(client, "/products", {"select": "code,description,current_price", "order": "code"})
+    return {r["code"]: {"description": r["description"], "current_price": r["current_price"]} for r in rows}
+
+
+def save_ai_notes(notes: dict[int, str]) -> int:
+    payload = [{"reason_id": rid, "text": text} for rid, text in notes.items()]
+    return _rpc("save_ai_notes", {"p": payload}, "gravar as explicações")

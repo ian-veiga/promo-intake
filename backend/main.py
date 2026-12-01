@@ -6,7 +6,10 @@ from zoneinfo import ZoneInfo
 from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.responses import JSONResponse
 
-from app import db
+from dataclasses import replace
+
+from app import ai, db
+from app.normalize import AiRead, CellState
 from app.pipeline import build_payload, counts, normalize_all, product_codes
 from app.reader import FIELD_LABELS, REQUIRED_FIELDS, ColumnMapping, ReadError, parse_csv, preview_rows
 from app.validate import validate
@@ -55,6 +58,24 @@ def _confirmed_mapping(raw: str | None, headers: tuple[str, ...]) -> ColumnMappi
     return ColumnMapping(mapping=dict(proposed), missing_required=missing)
 
 
+def attach_ai_reads(rows: list, received_on: date) -> list:
+    """SPEC §7.2: only cells no rule could read (never blank, never readable-but-wrong) go to the AI."""
+    cells: list[ai.UnreadableCell] = []
+    for i, row in enumerate(rows):
+        for field, cell in (("preco_promocional", row.promo_price), ("data_inicio", row.start_date), ("data_fim", row.end_date)):
+            if cell.state is CellState.UNREADABLE:
+                cells.append(ai.UnreadableCell(key=f"{i}:{field}", field=field, raw=cell.raw.strip()))
+    values = ai.read_values(cells, received_on)
+    if not values:
+        return rows
+    out = list(rows)
+    for cell in cells:
+        if cell.key in values:
+            i = int(cell.key.split(":")[0])
+            out[i] = replace(out[i], ai_reads=(*out[i].ai_reads, AiRead(cell.field, cell.raw, values[cell.key])))
+    return out
+
+
 @app.post(f"{API_PREFIX}/process")
 async def process(
     file: UploadFile = File(...),
@@ -84,6 +105,19 @@ async def process(
 
     mapping_source = "ai_confirmed" if confirmed is not None else "rules"
     if not read.mapping.complete:
+        preview = [list(r) for r in preview_rows(raw, 3)]
+        proposal = ai.propose_mapping(list(read.headers), preview) if confirmed is None else None
+        if proposal is not None:
+            return error(
+                422,
+                "As colunas têm nomes diferentes do esperado. A IA sugeriu o mapeamento abaixo; confira antes de processar.",
+                kind="needs_confirmation",
+                headers=list(read.headers),
+                mapping=proposal,
+                fields=FIELD_LABELS,
+                required=list(REQUIRED_FIELDS),
+                preview=preview,
+            )
         missing = ", ".join(FIELD_LABELS[f] for f in read.mapping.missing_required)
         return error(
             422,
@@ -93,7 +127,7 @@ async def process(
             mapping=read.mapping.mapping,
             fields=FIELD_LABELS,
             required=list(REQUIRED_FIELDS),
-            preview=[list(r) for r in preview_rows(raw, 3)],
+            preview=preview,
         )
     if not read.rows:
         return error(400, "O arquivo não tem linhas de dados.")
@@ -103,7 +137,7 @@ async def process(
         if previous:
             when = datetime.fromisoformat(previous["uploaded_at"]).astimezone(RECIFE).strftime("%d/%m/%Y às %H:%M")
             return error(409, f"Este arquivo já foi processado em {when}.", kind="duplicate_file", upload_id=previous["id"])
-        rows = normalize_all(read)
+        rows = attach_ai_reads(normalize_all(read), received)
         reference = db.load_reference(product_codes(rows))
         results = validate(rows, reference, received)
         payload = build_payload(
@@ -117,3 +151,34 @@ async def process(
     if saved.get("received") != counts(results)["received"]:
         logger.error("ingest counts differ: %s vs %s", saved, counts(results))
     return JSONResponse({"upload_id": saved["upload_id"], "counts": saved})
+
+
+@app.post(f"{API_PREFIX}/enrich/{{upload_id}}")
+def enrich(upload_id: int) -> JSONResponse:
+    """AI explanations (+ product suggestions) for review/rejected rows. Idempotent, best effort."""
+    if not ai.enabled():
+        return JSONResponse({"explained": 0, "ai": "disabled"})
+    try:
+        rows = db.rows_for_enrich(upload_id)
+        pending = [r for r in rows if r["row_reasons"] and all(x["ai_explanation"] is None for x in r["row_reasons"])]
+        if not pending:
+            return JSONResponse({"explained": 0, "ai": "done"})
+        items: list[ai.RowForAi] = []
+        for r in pending:
+            reasons = sorted(r["row_reasons"], key=lambda x: x["priority"])
+            context = {
+                "linha": r["source_row_id"] or r["line_number"],
+                "produto": r["product_code"], "descricao_enviada": r["description"], "filial": r["branch_code"],
+                "preco_promocional": r["promo_price"], "inicio": r["start_date"], "fim": r["end_date"],
+                "solicitante": r["requester"], "situacao": r["status"],
+                "motivos": [{"codigo": x["code"], "mensagem": x["message"], "fatos": x["facts"]} for x in reasons],
+            }
+            wants = any(x["code"] in ("description_mismatch", "product_missing") for x in reasons)
+            items.append(ai.RowForAi(row_id=r["id"], reason_id=reasons[0]["id"], context=context, wants_suggestion=wants))
+        catalog = db.catalog() if any(i.wants_suggestion for i in items) else {}
+        notes = ai.explain(items, catalog)
+        saved = db.save_ai_notes(notes) if notes else 0
+    except db.DbError as exc:
+        logger.error("enrich failed: %s", exc.message)
+        return error(exc.status, exc.message, kind=exc.kind)
+    return JSONResponse({"explained": saved, "ai": "on", "discarded": len(pending) - len(notes)})
