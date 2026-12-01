@@ -1,129 +1,129 @@
 # Promo Intake
 
-Web app that receives the weekly promotions spreadsheet (CSV). It sorts every row into **cadastrada**, **em revisão** or **rejeitada**, always with the reason, writes the registered rows into a table that stands in for the ERP, lets a person approve or reject the doubtful ones, and shows a dashboard where every number comes from SQL.
+Aplicação web que recebe a planilha semanal de promoções (CSV). Ela classifica cada linha como **cadastrada**, **em revisão** ou **rejeitada**, sempre com o motivo. As linhas cadastradas são gravadas numa tabela que faz o papel do ERP, uma pessoa aprova ou rejeita as duvidosas, e um dashboard mostra os resultados com todos os números vindos de consultas SQL.
 
-- **Live app:** https://promo-intake-six.vercel.app (public, no login)
-- **Plan for decision makers (pt-BR, 1 page):** [docs/plano-da-solucao.md](docs/plano-da-solucao.md)
-- **Specification and decisions:** [SPEC.md](SPEC.md) · **AI log:** [docs/ai-log.md](docs/ai-log.md)
+- **Aplicação no ar:** https://promo-intake-six.vercel.app (pública, sem login)
+- **Plano da solução (1 página, para quem decide):** [docs/plano-da-solucao.md](docs/plano-da-solucao.md)
+- **Especificação e decisões:** [SPEC.md](SPEC.md) · **Log de IA:** [docs/ai-log.md](docs/ai-log.md)
 
-## How it works
+## Como funciona
 
 ```
-Browser ── POST /svc/api/process (CSV + data de recebimento) ──► FastAPI
-   reader     encoding (utf-8-sig → cp1252), delimiter (; , tab), header aliases, every cell as text
-   normalize  format only: " 1010 " → 1010, f04 → F04, "R$ 12,84" → 12.84, 13/12/2026 → 2026-12-13
-   validate   pure function: 23 reason codes, status = rejected > review > registered
-   ingest     one Postgres function (ingest_upload) = one transaction
-Browser ── lists + dashboard ◄── Next.js server components (PostgREST, secret key, server side only)
-Browser ── POST /svc/api/enrich/{id} ──► AI explanations, checked by code, saved via save_ai_notes()
+Navegador ── POST /svc/api/process (CSV + data de recebimento) ──► FastAPI
+   reader     codificação (utf-8-sig → cp1252), separador (; , tab), nomes de coluna alternativos, toda célula lida como texto
+   normalize  só formato: " 1010 " → 1010, f04 → F04, "R$ 12,84" → 12.84, 13/12/2026 → 2026-12-13
+   validate   função pura: 23 códigos de motivo, status = rejeitada > revisão > cadastrada
+   ingest     uma função do Postgres (ingest_upload) = uma única transação
+Navegador ── listas + dashboard ◄── Next.js no servidor (PostgREST, chave secreta, só no servidor)
+Navegador ── POST /svc/api/enrich/{id} ──► explicações da IA, conferidas pelo código, gravadas via save_ai_notes()
 ```
 
-- **Reject** means registering is impossible or meaningless (unknown product or branch, closed branch, missing/invalid price or date, inverted dates, already ended, duplicate). **Review** means possible but risky (below cost, discount > 50%, price not lower than current, conflicts, long duration, code recovered from description, description mismatch, value read by AI). When both apply, rejection wins, and every reason is kept.
-- The provided file (`received_on = 2026-11-30`) gives **150 = 76 registered + 35 review + 39 rejected**. This is checked by `backend/tests/test_validate.py` with the exact row IDs.
-- **The database also refuses bad data:** FKs, checks, a `btree_gist` exclusion that blocks overlapping promotions per product+branch, and a trigger that refuses closed branches. This is the second line of defense behind the Python rules.
-- **Same file twice** (SHA-256 of the bytes) is refused before processing. New files are checked against what is already registered or pending review.
-- **"Em vigor / agendada / encerrada"** is calculated from the dates in `America/Recife` (view `v_promotion_stages`), never stored.
+- **Rejeitada** = cadastrar é impossível ou não faz sentido (produto ou filial inexistente, filial encerrada, preço ou data faltando ou ilegível, datas invertidas, promoção já encerrada, linha duplicada). **Em revisão** = dá para cadastrar, mas há risco (abaixo do custo, desconto acima de 50%, preço não menor que o atual, conflitos, duração longa, código recuperado pela descrição, descrição divergente, valor lido pela IA). Quando as duas coisas se aplicam, a rejeição vence, e todos os motivos ficam guardados.
+- O arquivo fornecido (recebido em 30/11/2026) dá **150 = 76 cadastradas + 35 em revisão + 39 rejeitadas**. O teste `backend/tests/test_validate.py` confere isso com os IDs exatos de cada linha.
+- **O banco também recusa dado errado:** chaves estrangeiras, checagens, uma regra de exclusão (`btree_gist`) que impede promoções sobrepostas para o mesmo produto e filial, e um gatilho que recusa filial encerrada. É a segunda linha de defesa, atrás das regras em Python.
+- **O mesmo arquivo enviado duas vezes** (identificado pelo SHA-256 dos bytes) é recusado antes do processamento. Arquivos novos são comparados com o que já está cadastrado ou pendente de revisão.
+- **"Vigente / agendada / encerrada"** é calculado pelas datas no fuso `America/Recife` (view `v_promotion_stages`). Esse estado nunca é gravado.
 
-## Tools used in each stage
+## Ferramentas usadas em cada etapa
 
-| Stage | Tool |
+| Etapa | Ferramenta |
 |---|---|
-| Planning, spec, code, tests, docs | Claude Code (Claude Opus 5.5), guided by `CLAUDE.md` + `SPEC.md`; every change reviewed and committed in small steps |
-| Front end | Next.js 16 (App Router, TypeScript, Tailwind) |
-| Validation pipeline and API | Python 3.12 + FastAPI, `csv` module (no pandas) |
-| Database | Supabase (Postgres), schema and functions as SQL migrations |
-| Hosting | Vercel (one project, Vercel Services: Next.js + FastAPI) |
-| AI inside the app | OpenAI Responses API, model `gpt-6-luna`, US$ 3/month spending limit |
-| Code hosting | GitHub |
+| Planejamento, especificação, código, testes, documentação | Claude Code (Claude Opus 5.5), guiado pelo `CLAUDE.md` e pelo `SPEC.md`; cada mudança revisada e commitada em passos pequenos |
+| Interface | Next.js 16 (App Router, TypeScript, Tailwind) |
+| Validação e API | Python 3.12 + FastAPI, módulo `csv` (sem pandas) |
+| Banco de dados | Supabase (Postgres), com estrutura e funções em migrations SQL |
+| Hospedagem | Vercel (um projeto, Vercel Services: Next.js + FastAPI) |
+| IA dentro da aplicação | OpenAI Responses API, modelo `gpt-6-luna`, limite de gasto de US$ 3/mês |
+| Repositório | GitHub |
 
-## Errors found in the provided data, and the decision for each type
+## Erros encontrados na base e a decisão para cada tipo
 
-Received on 30/11/2026. 150 rows = 76 registered + 35 review + 39 rejected.
+Recebida em 30/11/2026. 150 linhas = 76 cadastradas + 35 em revisão + 39 rejeitadas.
 
-| What was found | Rows | Decision | Why |
+| O que foi encontrado | Linhas | Decisão | Por quê |
 |---|---|---|---|
-| Lowercase branch (`f04`), spaces in product code, comma decimals, `R$` prefix, `DD/MM/YYYY` dates, UTF-8 BOM | many | **Fixed automatically**, with a note on the row | Format only; the value is unambiguous |
-| Product code not in catalog ("Combo Verao", "Produto Teste", …) | 8 | Reject | Nothing to register |
-| Branch blank or nonexistent (`F99`, `FXX`, `F10`, `F0A`) | 6 | Reject | `F0A` is never "corrected" to `F04`: that would be a guess |
-| Closed branch (F07, F08) | 3 | Reject | A closed store cannot run a promotion |
-| Blank price / blank date | 3 / 3 | Reject | Missing data |
-| End date before start date | 6 | Reject (asks to resend) | Swapping them would be a guess |
-| Promotion already ended before 30/11 | 5 | Reject | Meaningless to register |
-| Exact duplicate of an earlier row | 5 | Reject the later copy | The first one is judged on its own |
-| Same product + branch, overlapping dates, different terms | 6 pairs | **Review** (both rows) | Only a person can choose which price wins |
-| Price below cost | 13 | Review | Possible (loss leader) but risky; 6 of them have 78–90% discounts, likely typos |
-| Promo price not lower than the current price | 7 | Review | Not really a promotion |
-| Description does not match the code | 4 | Review + AI suggestion | Which one is right, code or description? |
-| Blank code, description matches a catalog item | 1 | Review with suggested code | Recoverable, but confirm |
-| Promotion of ~5 months | 3 | Review | Unusual duration |
+| Filial em minúscula (`f04`), espaços no código, vírgula decimal, prefixo `R$`, datas `DD/MM/AAAA`, BOM no UTF-8 | várias | **Corrigido automaticamente**, com uma nota na linha | É só formato; o valor não é ambíguo |
+| Código de produto fora do cadastro ("Combo Verao", "Produto Teste"…) | 8 | Rejeitar | Não há o que cadastrar |
+| Filial em branco ou inexistente (`F99`, `FXX`, `F10`, `F0A`) | 6 | Rejeitar | `F0A` nunca é "corrigida" para `F04`: seria um palpite |
+| Filial encerrada (F07, F08) | 3 | Rejeitar | Loja fechada não faz promoção |
+| Preço em branco / data em branco | 3 / 3 | Rejeitar | Falta informação |
+| Data de fim antes da de início | 6 | Rejeitar (pede reenvio) | Trocar as datas seria um palpite |
+| Promoção já encerrada antes de 30/11 | 5 | Rejeitar | Não faz sentido cadastrar |
+| Cópia exata de uma linha anterior | 5 | Rejeitar a cópia | A primeira é avaliada normalmente |
+| Mesmo produto e filial, datas sobrepostas, condições diferentes | 6 pares | **Revisão** (as duas linhas) | Só uma pessoa pode escolher qual preço vale |
+| Preço abaixo do custo | 13 | Revisão | Possível (promoção para atrair cliente), mas arriscado; 6 delas têm descontos de 78–90%, provavelmente erro de digitação |
+| Preço promocional não menor que o atual | 7 | Revisão | Não é de fato uma promoção |
+| Descrição não bate com o código | 4 | Revisão + sugestão da IA | O que está certo, o código ou a descrição? |
+| Código em branco, descrição igual a um produto do cadastro | 1 | Revisão com código sugerido | Dá para recuperar, mas precisa confirmar |
+| Promoção de ~5 meses | 3 | Revisão | Duração fora do comum |
 
-Five rows have two problems (e.g. inverted dates **and** below cost); rejection wins and both reasons are kept.
+Cinco linhas têm dois problemas (por exemplo, datas invertidas **e** abaixo do custo). A rejeição vence e os dois motivos ficam guardados.
 
-## Where AI is used, where fixed rules are used, and why
+## Onde usei IA, onde usei regra fixa, e por quê
 
-| Task | Who | Why |
+| Tarefa | Quem faz | Por quê |
 |---|---|---|
-| Format fixes, every validation rule, the status, every dashboard number, insight sentences | **Fixed rules / SQL** | Same file → same result; testable; every number traceable to a query (the dashboard's "ver origem" shows the SQL stored in the database) |
-| Explaining an exception in plain Portuguese, with a suggested action | AI | Wording is a writing task; **every number in the text must exist in that row's facts**, or the text is discarded |
-| Proposing a column mapping for an unknown layout | AI + **user confirms** | Checked by code (known fields, used once, required present, content plausible); nothing is saved before the click |
-| Reading a value no rule can read ("1º de dezembro") | AI | The row always goes to **review**; a readable-but-wrong value (`F0A`) is never sent to the AI |
-| Suggesting a product for a description that does not match | AI | The code must exist in the catalog; the suggestion is shown, **never applied** |
+| Correção de formatos, todas as regras de validação, o status, todos os números do dashboard, as frases de insight | **Regras fixas / SQL** | Mesmo arquivo → mesmo resultado; dá para testar; todo número pode ser rastreado até uma consulta (o "ver origem" do dashboard mostra o SQL gravado no banco) |
+| Explicar uma exceção em português simples, com uma ação sugerida | IA | Redigir é tarefa de escrita. **Todo número citado no texto precisa existir nos dados daquela linha**, senão o texto é descartado |
+| Propor o mapeamento de colunas de uma planilha em formato desconhecido | IA + **o usuário confirma** | Conferido pelo código (campos conhecidos, cada um usado uma vez, obrigatórios presentes, conteúdo plausível); nada é gravado antes do clique |
+| Ler um valor que nenhuma regra consegue ler ("1º de dezembro") | IA | A linha vai **sempre para revisão**; um valor legível mas errado (`F0A`) nunca é enviado à IA |
+| Sugerir o produto quando a descrição não bate | IA | O código precisa existir no cadastro; a sugestão é mostrada, **nunca aplicada** |
 
-If the AI fails, times out (20 s, 1 retry), refuses, returns invalid JSON, or `OPENAI_API_KEY` is unset, the upload still works and the fixed messages are shown. Provider: OpenAI Responses API with a strict JSON schema; model `OPENAI_MODEL` (default `gpt-6-luna`).
+Se a IA falhar, passar do tempo (20 s, 1 nova tentativa), recusar, devolver um JSON inválido, ou se `OPENAI_API_KEY` não estiver definida, o envio funciona normalmente e aparecem as mensagens fixas. Provedor: OpenAI Responses API com esquema JSON estrito; modelo em `OPENAI_MODEL` (padrão `gpt-6-luna`).
 
-## Why Supabase
+## Por que Supabase
 
-A managed Postgres provides real constraints (exclusion constraint, FKs, checks), transactions through Postgres functions, views for calculated state, and an SQL editor where any dashboard number can be re-run during the call. Everything lives in versioned SQL under `supabase/migrations/`. RLS is on for every table with no policies. Only the server, holding the secret key, reads or writes, and nothing in the browser talks to the database.
+É um Postgres gerenciado com regras de verdade no banco: regra de exclusão contra sobreposição, chaves estrangeiras e checagens. Também oferece transações por meio de funções do Postgres, views para o que é calculado e um editor SQL onde qualquer número do dashboard pode ser recalculado ao vivo na apresentação. Tudo fica em SQL versionado em `supabase/migrations/`. O RLS está ligado em todas as tabelas, sem nenhuma política: só o servidor, com a chave secreta, lê ou grava, e nada no navegador acessa o banco.
 
-## Running locally
+## Como rodar localmente
 
-Requirements: Node 20+, [uv](https://docs.astral.sh/uv/), a Supabase project with the migrations applied.
+Requisitos: Node 20+, [uv](https://docs.astral.sh/uv/) e um projeto Supabase com as migrations aplicadas.
 
 ```bash
-cp .env.example .env.local          # fill in SUPABASE_URL, SUPABASE_SECRET_KEY (+ optional OPENAI_*)
-# apply supabase/migrations/*.sql in order (supabase db push, or paste into the SQL editor)
-cd backend && uv run --env-file ../.env.local python scripts/seed_reference.py   # products + branches
+cp .env.example .env.local          # preencha SUPABASE_URL, SUPABASE_SECRET_KEY (+ OPENAI_*, opcional)
+# aplique supabase/migrations/*.sql em ordem (supabase db push, ou cole no SQL Editor)
+cd backend && uv run --env-file ../.env.local python scripts/seed_reference.py   # produtos + filiais
 cd frontend && npm ci
 npx vercel dev                      # http://localhost:3000
 ```
 
-On Windows without Developer Mode, `vercel dev` cannot create symlinks. Run the two services instead; in development Next.js forwards `/svc/api/*` to port 8000:
+No Windows sem o Modo de Desenvolvedor, o `vercel dev` não consegue criar links simbólicos. Nesse caso rode os dois serviços separados; em desenvolvimento o Next.js encaminha `/svc/api/*` para a porta 8000:
 
 ```bash
 cd backend && uv run --env-file ../.env.local python -m uvicorn main:app --port 8000
 cd frontend && npm run dev
 ```
 
-Tests and checks:
+Testes e checagens:
 
 ```bash
-cd backend && uv run python -X utf8 -m pytest -q      # includes the 76/35/39 fixture
+cd backend && uv run python -X utf8 -m pytest -q      # inclui o teste 76/35/39
 cd frontend && npm run lint && npm run build
 ```
 
-SQL invariants (one row per upload; all three must be `true`):
+Conferências no banco (uma linha por lote; as três colunas precisam ser `true`):
 
 ```sql
-select * from v_invariants;   -- totals add up · registered = rows in the ERP · ERP rows are 'registered'
+select * from v_invariants;   -- totais fecham · cadastradas = linhas no ERP · linhas do ERP estão 'registered'
 ```
 
-## Layout
+## Organização do repositório
 
 ```
 backend/main.py              FastAPI: /svc/api/process, /svc/api/enrich/{id}, /svc/api/health
-backend/app/                 reader, normalize, reasons, validate (pure), pipeline, db, ai
+backend/app/                 reader, normalize, reasons, validate (função pura), pipeline, db, ai
 backend/scripts/             seed_reference.py, export_reason_labels.py
-backend/tests/               fixture test, one test per reason code, AI guardrails, rehearsal files
+backend/tests/               teste do arquivo fornecido, um teste por motivo, proteções da IA, arquivos de ensaio
 frontend/app/                Enviar planilha, Lote, Dashboard, Promoções vigentes, /api/rows/{id}/approve|reject
-supabase/migrations/         001 schema · 002 ingest · 003 decisions · 004 dashboard · 005 AI notes
-data/                        the 3 provided CSVs (fictitious)
+supabase/migrations/         001 estrutura · 002 gravação do lote · 003 decisões · 004 dashboard · 005 notas da IA · 006 insight por filial ativa
+data/                        os 3 CSVs fornecidos (fictícios)
 ```
 
-## Known limitations
+## Limitações conhecidas
 
-- No login. The link is public, as allowed at this level, so anyone with it can approve or reject.
-- No editing or cancelling of a registered promotion (v2: a `cancelled_at` column, never delete).
-- Rows are never auto-corrected: inverted dates and suspicious prices need a new file or a human decision.
-- Description matching in rules is exact (ignoring case and spaces); fuzzy matching is only an AI suggestion.
-- AI explanations are best effort and arrive after the lists are shown; rows without one show the fixed message.
-- Up to 2 MB per file, `.csv` only. Existing-promotion checks read at most the database's page size (1000 rows) per product set.
+- Sem login. O link é público, como permitido neste nível, então qualquer pessoa com ele pode aprovar ou rejeitar.
+- Não é possível editar ou cancelar uma promoção cadastrada (na v2: uma coluna `cancelled_at`, nunca apagar).
+- Nenhuma linha é corrigida sozinha: datas invertidas e preços suspeitos exigem um novo arquivo ou a decisão de uma pessoa.
+- Nas regras, a comparação de descrição é exata (ignorando maiúsculas e espaços); a aproximação fica só como sugestão da IA.
+- As explicações da IA são "melhor esforço" e chegam depois que as listas aparecem; linhas sem explicação mostram a mensagem fixa.
+- Até 2 MB por arquivo, só `.csv`. A checagem contra promoções existentes lê no máximo 1000 linhas por consulta (limite de página do banco).
