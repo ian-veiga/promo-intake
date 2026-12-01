@@ -3,7 +3,8 @@
 Web app that receives the weekly promotions spreadsheet (CSV). It sorts every row into **cadastrada**, **em revisão** or **rejeitada**, always with the reason, writes the registered rows into a table that stands in for the ERP, lets a person approve or reject the doubtful ones, and shows a dashboard where every number comes from SQL.
 
 - **Live app:** https://promo-intake-six.vercel.app (public, no login)
-- **Specification and decisions:** [SPEC.md](SPEC.md) · **Plan (pt-BR):** [docs/plano-da-solucao.md](docs/plano-da-solucao.md) · **AI log:** [docs/ai-log.md](docs/ai-log.md)
+- **Plan for decision makers (pt-BR, 1 page):** [docs/plano-da-solucao.md](docs/plano-da-solucao.md)
+- **Specification and decisions:** [SPEC.md](SPEC.md) · **AI log:** [docs/ai-log.md](docs/ai-log.md)
 
 ## How it works
 
@@ -22,6 +23,41 @@ Browser ── POST /svc/api/enrich/{id} ──► AI explanations, checked by c
 - **The database also refuses bad data:** FKs, checks, a `btree_gist` exclusion that blocks overlapping promotions per product+branch, and a trigger that refuses closed branches. This is the second line of defense behind the Python rules.
 - **Same file twice** (SHA-256 of the bytes) is refused before processing. New files are checked against what is already registered or pending review.
 - **"Em vigor / agendada / encerrada"** is calculated from the dates in `America/Recife` (view `v_promotion_stages`), never stored.
+
+## Tools used in each stage
+
+| Stage | Tool |
+|---|---|
+| Planning, spec, code, tests, docs | Claude Code (Claude Opus 5.5), guided by `CLAUDE.md` + `SPEC.md`; every change reviewed and committed in small steps |
+| Front end | Next.js 16 (App Router, TypeScript, Tailwind) |
+| Validation pipeline and API | Python 3.12 + FastAPI, `csv` module (no pandas) |
+| Database | Supabase (Postgres), schema and functions as SQL migrations |
+| Hosting | Vercel (one project, Vercel Services: Next.js + FastAPI) |
+| AI inside the app | OpenAI Responses API, model `gpt-6-luna`, US$ 3/month spending limit |
+| Code hosting | GitHub |
+
+## Errors found in the provided data, and the decision for each type
+
+Received on 30/11/2026. 150 rows = 76 registered + 35 review + 39 rejected.
+
+| What was found | Rows | Decision | Why |
+|---|---|---|---|
+| Lowercase branch (`f04`), spaces in product code, comma decimals, `R$` prefix, `DD/MM/YYYY` dates, UTF-8 BOM | many | **Fixed automatically**, with a note on the row | Format only; the value is unambiguous |
+| Product code not in catalog ("Combo Verao", "Produto Teste", …) | 8 | Reject | Nothing to register |
+| Branch blank or nonexistent (`F99`, `FXX`, `F10`, `F0A`) | 6 | Reject | `F0A` is never "corrected" to `F04`: that would be a guess |
+| Closed branch (F07, F08) | 3 | Reject | A closed store cannot run a promotion |
+| Blank price / blank date | 3 / 3 | Reject | Missing data |
+| End date before start date | 6 | Reject (asks to resend) | Swapping them would be a guess |
+| Promotion already ended before 30/11 | 5 | Reject | Meaningless to register |
+| Exact duplicate of an earlier row | 5 | Reject the later copy | The first one is judged on its own |
+| Same product + branch, overlapping dates, different terms | 6 pairs | **Review** (both rows) | Only a person can choose which price wins |
+| Price below cost | 13 | Review | Possible (loss leader) but risky; 6 of them have 78–90% discounts, likely typos |
+| Promo price not lower than the current price | 7 | Review | Not really a promotion |
+| Description does not match the code | 4 | Review + AI suggestion | Which one is right, code or description? |
+| Blank code, description matches a catalog item | 1 | Review with suggested code | Recoverable, but confirm |
+| Promotion of ~5 months | 3 | Review | Unusual duration |
+
+Five rows have two problems (e.g. inverted dates **and** below cost); rejection wins and both reasons are kept.
 
 ## Where AI is used, where fixed rules are used, and why
 

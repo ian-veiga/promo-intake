@@ -7,6 +7,17 @@ Required deliverable. Records the AI tools used, the main prompts, and every tim
 - Claude Code (Claude Opus 5.5) for planning, scaffolding and code, guided by `CLAUDE.md` and `SPEC.md`.
 - App runtime AI: OpenAI Responses API, model set by `OPENAI_MODEL` (default `gpt-6-luna`, see SPEC §7). Started on the Anthropic SDK; switched to OpenAI on 01/12 because Ian already had credit there. Only `backend/app/ai.py` changed: prompts, schemas and code checks are the same.
 
+## Main prompts (Claude Code, in order)
+
+The working rules for the model live in `CLAUDE.md` (non-negotiable rules, sacred fixture, small commits, log every mistake) and the product decisions in `SPEC.md`. Each step was a short prompt that points at them:
+
+1. "Read CLAUDE.md and SPEC.md, scaffold from the Vercel Next.js + FastAPI starter, and deploy a hello-world before anything else." (plan approved first: public backend template, private repo)
+2. "Read SPEC.md §4 and CLAUDE.md. Create supabase/migrations/001_schema.sql with all tables, constraints (including the btree_gist exclusion constraint), the inactive-branch trigger, the v_active_promotions view, and RLS on every table with no anon policies. Do NOT write ingest_upload, approve_row or reject_row yet. Then create backend/scripts/seed_reference.py … safe to run twice (upsert). Commit in separate commits."
+3. "Read CLAUDE.md and SPEC.md §5.1–5.4 and §6. Implement reader.py, normalize.py, reasons.py and validate.py. validate.py must be a pure function. … write test_validate.py asserting exactly 76 registered / 35 review / 39 rejected with the exact row IDs from SPEC §6, one unit test per reason code … If the fixture doesn't match, show me which rows differ and why. Do not edit the expected lists."
+4. "quero terminar isso até amanhã": ingest/approve/reject migrations, `/process`, screens, dashboard, AI, rehearsal files, README.
+5. "a api vou ter que mudar para open ai, pois já tenho crédito lá": provider switch, limited to `ai.py`.
+6. Migration 006 (branch insight on active branches only), proposed by the model after reading the live dashboard and approved before it was written.
+
 ## Mistakes and corrections
 
 ### 2026-11-30 · Template location was out of date
@@ -71,4 +82,10 @@ Required deliverable. Records the AI tools used, the main prompts, and every tim
 
 ## Validated by hand
 
-- (fill in as we go)
+- **Before any code:** the expected result for the provided file (76 / 35 / 39, with every row ID and the count per reason) was worked out in SPEC §6. The automated test only checks the code against it; it was never generated from the code.
+- **Migrations:** applied by Ian in the Supabase SQL editor, one file at a time. When 002–005 seemed applied but were not, the API check caught it before deploy.
+- **Production run of the provided file:** 150 = 76 + 35 + 39; `select * from v_invariants` all `true`; 76 rows in `registered_promotions`; sending the same file again refused with the original date.
+- **Dashboard numbers against SQL:** rejections by reason (8/6/5/5/5/3/3/3/1 = 39), branch ranking (F05 66,7% on top after migration 006, which corrected my own wrong prediction).
+- **AI output read by a person:** sample explanations (P-073, P-103, P-031, P-015, P-020) read for tone and accuracy; the guardrail discarded 0 of 74 on the first real run. Suggestions are shown, never applied.
+- **Secrets:** key prefixes checked without printing values; keys copied to Vercel through stdin, never pasted into chat, code or commits; `git log -p` scanned for `sk-` / `eyJ` / `sb_secret`.
+- **To do by Ian before the call:** approve one review row, reject one with a note, and try to approve both P-015 and P-018 (the second must fail with the conflict message).
