@@ -44,6 +44,26 @@ Required deliverable. Records the AI tools used, the main prompts, and every tim
 - **How it was noticed:** by reviewing the draft against CLAUDE.md rule 2 ("the AI reads, it never corrects"; the same applies to rules) and SPEC §5.3's accepted list.
 - **What was done:** removed both. Such files go to the confirmed-mapping step or get `price_invalid`. Recorded in SPEC §16.
 
+### 2026-12-01 · Guardrail discarded valid suggestions
+- **What happened:** an AI suggestion text ends with the catalog name, for example "Torrada **160**g". The number check didn't include the catalog description among the allowed facts, so every suggestion containing a number in the name was discarded.
+- **How it was noticed:** `test_suggestion_must_exist_in_catalog_and_is_never_applied` failed on its first run.
+- **What was done:** the suggested product's description is now part of the facts for that row. The test keeps it fixed.
+
+### 2026-12-01 · Data read at build time in Next.js 16
+- **What happened:** with Cache Components on, the "recent uploads" list ran during `next build` and threw "Banco de dados não configurado", because it failed before reaching `fetch`, so Next.js didn't treat it as dynamic.
+- **How it was noticed:** error lines in the build output, even though the build "succeeded".
+- **What was done:** `await connection()` at the start of every component that reads the database. They are all inside `<Suspense>`, as the bundled Next.js docs require.
+
+### 2026-12-01 · Anthropic SDK blocked locally by Windows Application Control
+- **What happened:** importing `anthropic` failed on this machine: the native `jiter` DLL is blocked by policy.
+- **How it was noticed:** a smoke import after `uv sync`.
+- **What was done:** `ai.py` imports the SDK lazily, and an import failure turns AI off (fixed messages), as SPEC D10 already requires. AI tests replace the model call with scripted JSON. Real calls are checked on Vercel (Linux).
+
+### 2026-12-01 · First draft of /process had placeholder code
+- **What happened:** the first draft of the endpoint had leftover placeholder lines and an inline import inside the `try` block.
+- **How it was noticed:** reviewing the diff before running it.
+- **What was done:** rewrote that block (normalize, then load reference data, then validate, then ingest) before the first commit. Covered by `tests/test_process.py`.
+
 ## Validated by hand
 
 - (fill in as we go)
