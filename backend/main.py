@@ -1,19 +1,21 @@
 import json
 import logging
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.responses import JSONResponse
 
 from app import db
 from app.pipeline import build_payload, counts, normalize_all, product_codes
-from app.reader import FIELD_LABELS, REQUIRED_FIELDS, ColumnMapping, ReadError, parse_csv
+from app.reader import FIELD_LABELS, REQUIRED_FIELDS, ColumnMapping, ReadError, parse_csv, preview_rows
 from app.validate import validate
 
 # Vercel Services mounts this app at /svc/api (see vercel.json rewrites),
 # and the incoming path keeps that prefix, so routes declare it explicitly.
 API_PREFIX = "/svc/api"
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024
+RECIFE = ZoneInfo("America/Recife")
 
 logger = logging.getLogger("promo_intake")
 
@@ -89,6 +91,9 @@ async def process(
             kind="missing_columns",
             headers=list(read.headers),
             mapping=read.mapping.mapping,
+            fields=FIELD_LABELS,
+            required=list(REQUIRED_FIELDS),
+            preview=[list(r) for r in preview_rows(raw, 3)],
         )
     if not read.rows:
         return error(400, "O arquivo não tem linhas de dados.")
@@ -96,7 +101,8 @@ async def process(
     try:
         previous = db.find_upload_by_hash(read.file_hash)
         if previous:
-            return error(409, "Este arquivo já foi processado.", kind="duplicate_file", upload_id=previous["id"])
+            when = datetime.fromisoformat(previous["uploaded_at"]).astimezone(RECIFE).strftime("%d/%m/%Y às %H:%M")
+            return error(409, f"Este arquivo já foi processado em {when}.", kind="duplicate_file", upload_id=previous["id"])
         rows = normalize_all(read)
         reference = db.load_reference(product_codes(rows))
         results = validate(rows, reference, received)

@@ -57,6 +57,7 @@ def test_same_file_twice_is_refused(fake_db: dict[str, Any]) -> None:
     assert post(FIXTURE).status_code == 200
     second = post(FIXTURE)
     assert second.status_code == 409 and second.json()["error"] == "duplicate_file"
+    assert second.json()["message"] == "Este arquivo já foi processado em 01/12/2026 às 07:00."
 
 
 def test_missing_columns_are_reported(fake_db: dict[str, Any]) -> None:

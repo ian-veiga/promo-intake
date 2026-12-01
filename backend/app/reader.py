@@ -178,3 +178,17 @@ def parse_csv(raw: bytes, mapping: ColumnMapping | None = None) -> ReadResult:
         mapping=mapping,
         rows=rows,
     )
+
+
+def preview_rows(raw: bytes, limit: int = 3) -> list[tuple[str, ...]]:
+    """First data rows as sent (for the mapping confirmation screen and the AI mapper)."""
+    text, _ = decode(raw)
+    reader = csv.reader(io.StringIO(text, newline=""), delimiter=sniff_delimiter(text))
+    next(reader, None)
+    out: list[tuple[str, ...]] = []
+    for values in reader:
+        if any(v.strip() for v in values):
+            out.append(tuple(values))
+        if len(out) >= limit:
+            break
+    return out
