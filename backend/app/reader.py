@@ -19,6 +19,18 @@ DELIMITERS = (";", ",", "\t")
 REQUIRED_FIELDS = ("cod_produto", "filial", "preco_promocional", "data_inicio", "data_fim")
 OPTIONAL_FIELDS = ("id_linha", "descricao_produto", "solicitante")
 
+# pt-BR labels shown to the user (mapping screen, error messages).
+FIELD_LABELS: dict[str, str] = {
+    "id_linha": "ID da linha",
+    "cod_produto": "código do produto",
+    "descricao_produto": "descrição do produto",
+    "filial": "filial",
+    "preco_promocional": "preço promocional",
+    "data_inicio": "data de início",
+    "data_fim": "data de fim",
+    "solicitante": "solicitante",
+}
+
 # Normalized header -> canonical field.
 ALIASES: dict[str, str] = {
     alias: canonical
