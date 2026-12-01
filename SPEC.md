@@ -344,7 +344,7 @@ Filters: upload (all / one), branch, product, period. Period = rows whose promot
 - **Rejections by primary reason:** bar chart; bars sum to the rejected KPI.
 - **Insights (templates, not AI):**
   - Average discount by category (registered promotions): `avg((current_price - promo_price) / current_price)`.
-  - Branch with the highest exception rate: (review + rejected) / received, valid branches only.
+  - Branch with the highest exception rate: (review + rejected) / received, valid **and active** branches only (a closed branch is 100% by definition; migration 006).
   - Requester with the most exceptions.
 - **Traceability:** each KPI has a "ver origem" toggle showing the SQL behind it. In the call: pick number → show SQL → run it in Supabase SQL editor.
 

@@ -152,8 +152,8 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Record
         <Insight
           text={
             topBranch && topBranch.exceptions > 0
-              ? `Filial com maior taxa de exceções: ${topBranch.branch_code} · ${topBranch.branch_name} (${fmtPct(topBranch.exception_rate_pct)}: ${topBranch.exceptions} de ${topBranch.received} linhas foram para revisão ou rejeição).`
-              : "Nenhuma exceção em filiais válidas no filtro atual."
+              ? `Filial ativa com maior taxa de exceções: ${topBranch.branch_code} · ${topBranch.branch_name} (${fmtPct(topBranch.exception_rate_pct)}: ${topBranch.exceptions} de ${topBranch.received} linhas foram para revisão ou rejeição).`
+              : "Nenhuma exceção em filiais ativas no filtro atual."
           }
           sql={sql.dashboard_branch_exception_rate}
         >
