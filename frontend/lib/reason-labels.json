@@ -1,0 +1,122 @@
+{
+  "product_missing": {
+    "label": "Código em branco",
+    "severity": "reject",
+    "priority": 1
+  },
+  "product_not_found": {
+    "label": "Produto inexistente",
+    "severity": "reject",
+    "priority": 2
+  },
+  "branch_missing": {
+    "label": "Filial em branco",
+    "severity": "reject",
+    "priority": 3
+  },
+  "branch_not_found": {
+    "label": "Filial inexistente",
+    "severity": "reject",
+    "priority": 4
+  },
+  "branch_inactive": {
+    "label": "Filial encerrada",
+    "severity": "reject",
+    "priority": 5
+  },
+  "price_missing": {
+    "label": "Preço em branco",
+    "severity": "reject",
+    "priority": 6
+  },
+  "price_invalid": {
+    "label": "Preço inválido",
+    "severity": "reject",
+    "priority": 7
+  },
+  "date_missing": {
+    "label": "Data em branco",
+    "severity": "reject",
+    "priority": 8
+  },
+  "date_invalid": {
+    "label": "Data ilegível",
+    "severity": "reject",
+    "priority": 9
+  },
+  "dates_inverted": {
+    "label": "Datas invertidas",
+    "severity": "reject",
+    "priority": 10
+  },
+  "already_expired": {
+    "label": "Já encerrada",
+    "severity": "reject",
+    "priority": 11
+  },
+  "duplicate_in_file": {
+    "label": "Linha duplicada",
+    "severity": "reject",
+    "priority": 12
+  },
+  "already_registered": {
+    "label": "Já cadastrada",
+    "severity": "reject",
+    "priority": 13
+  },
+  "ai_read_value": {
+    "label": "Valor lido pela IA",
+    "severity": "review",
+    "priority": 20
+  },
+  "code_from_description": {
+    "label": "Código pela descrição",
+    "severity": "review",
+    "priority": 21
+  },
+  "description_mismatch": {
+    "label": "Descrição divergente",
+    "severity": "review",
+    "priority": 22
+  },
+  "conflict_in_file": {
+    "label": "Conflito no arquivo",
+    "severity": "review",
+    "priority": 23
+  },
+  "conflict_existing": {
+    "label": "Conflito com existente",
+    "severity": "review",
+    "priority": 24
+  },
+  "price_below_cost": {
+    "label": "Abaixo do custo",
+    "severity": "review",
+    "priority": 25
+  },
+  "deep_discount": {
+    "label": "Desconto acima de 50%",
+    "severity": "review",
+    "priority": 26
+  },
+  "price_not_below_current": {
+    "label": "Preço não reduzido",
+    "severity": "review",
+    "priority": 27
+  },
+  "start_in_past": {
+    "label": "Início no passado",
+    "severity": "review",
+    "priority": 28
+  },
+  "long_duration": {
+    "label": "Duração longa",
+    "severity": "review",
+    "priority": 29
+  },
+  "human_rejected": {
+    "label": "Rejeitada na revisão",
+    "severity": "reject",
+    "priority": 99
+  }
+}

@@ -34,6 +34,7 @@ class ReasonDef:
     severity: Severity
     priority: int
     template: str  # str.format template; placeholders are fact names
+    label: str = ""  # short pt-BR name for charts and filters
 
 
 _R, _V = Severity.REJECT, Severity.REVIEW
@@ -42,60 +43,50 @@ CATALOGUE: dict[str, ReasonDef] = {
     d.code: d
     for d in (
         # Reject: registering is impossible or meaningless.
-        ReasonDef("product_missing", _R, 1, "Código do produto em branco."),
-        ReasonDef("product_not_found", _R, 2, "Produto {code} não existe no cadastro."),
-        ReasonDef("branch_missing", _R, 3, "Filial em branco."),
-        ReasonDef("branch_not_found", _R, 4, "Filial {branch} não existe."),
-        ReasonDef("branch_inactive", _R, 5, "Filial {branch} está encerrada."),
-        ReasonDef("price_missing", _R, 6, "Preço promocional em branco."),
-        ReasonDef("price_invalid", _R, 7, "Preço promocional inválido."),
-        ReasonDef("date_missing", _R, 8, "Data de início ou fim em branco."),
-        ReasonDef("date_invalid", _R, 9, "Data ilegível."),
+        ReasonDef("product_missing", _R, 1, "Código do produto em branco.", label="Código em branco"),
+        ReasonDef("product_not_found", _R, 2, "Produto {code} não existe no cadastro.", label="Produto inexistente"),
+        ReasonDef("branch_missing", _R, 3, "Filial em branco.", label="Filial em branco"),
+        ReasonDef("branch_not_found", _R, 4, "Filial {branch} não existe.", label="Filial inexistente"),
+        ReasonDef("branch_inactive", _R, 5, "Filial {branch} está encerrada.", label="Filial encerrada"),
+        ReasonDef("price_missing", _R, 6, "Preço promocional em branco.", label="Preço em branco"),
+        ReasonDef("price_invalid", _R, 7, "Preço promocional inválido.", label="Preço inválido"),
+        ReasonDef("date_missing", _R, 8, "Data de início ou fim em branco.", label="Data em branco"),
+        ReasonDef("date_invalid", _R, 9, "Data ilegível.", label="Data ilegível"),
         ReasonDef(
             "dates_inverted", _R, 10,
-            "Fim ({end}) antes do início ({start}); as datas parecem invertidas. Reenvie corrigido.",
-        ),
+            "Fim ({end}) antes do início ({start}); as datas parecem invertidas. Reenvie corrigido.", label="Datas invertidas"),
         ReasonDef(
             "already_expired", _R, 11,
-            "Promoção terminou em {end}, antes do recebimento ({received_on}).",
-        ),
-        ReasonDef("duplicate_in_file", _R, 12, "Linha idêntica a {other_row}."),
+            "Promoção terminou em {end}, antes do recebimento ({received_on}).", label="Já encerrada"),
+        ReasonDef("duplicate_in_file", _R, 12, "Linha idêntica a {other_row}.", label="Linha duplicada"),
         ReasonDef(
             "already_registered", _R, 13,
-            "Promoção idêntica já cadastrada (lote {upload_id}, linha {other_row}).",
-        ),
+            "Promoção idêntica já cadastrada (lote {upload_id}, linha {other_row}).", label="Já cadastrada"),
         # Review: possible but risky.
-        ReasonDef("ai_read_value", _V, 20, "A IA leu '{raw}' como {value} no campo {field}."),
+        ReasonDef("ai_read_value", _V, 20, "A IA leu '{raw}' como {value} no campo {field}.", label="Valor lido pela IA"),
         ReasonDef(
             "code_from_description", _V, 21,
-            "Código em branco; pela descrição, sugerido {suggested_code}.",
-        ),
+            "Código em branco; pela descrição, sugerido {suggested_code}.", label="Código pela descrição"),
         ReasonDef(
             "description_mismatch", _V, 22,
-            "Descrição '{sent}' não corresponde ao produto {code} ('{catalog}').",
-        ),
+            "Descrição '{sent}' não corresponde ao produto {code} ('{catalog}').", label="Descrição divergente"),
         ReasonDef(
             "conflict_in_file", _V, 23,
-            "Conflita com {other_row}: mesmo produto e filial, datas sobrepostas.",
-        ),
+            "Conflita com {other_row}: mesmo produto e filial, datas sobrepostas.", label="Conflito no arquivo"),
         ReasonDef(
             "conflict_existing", _V, 24,
-            "Conflita com promoção já existente (lote {upload_id}, linha {other_row}).",
-        ),
-        ReasonDef("price_below_cost", _V, 25, "Preço R$ {price} abaixo do custo R$ {cost}."),
+            "Conflita com promoção já existente (lote {upload_id}, linha {other_row}).", label="Conflito com existente"),
+        ReasonDef("price_below_cost", _V, 25, "Preço R$ {price} abaixo do custo R$ {cost}.", label="Abaixo do custo"),
         ReasonDef(
             "deep_discount", _V, 26,
-            "Desconto de {discount_pct}% sobre o preço atual R$ {current_price}.",
-        ),
+            "Desconto de {discount_pct}% sobre o preço atual R$ {current_price}.", label="Desconto acima de 50%"),
         ReasonDef(
             "price_not_below_current", _V, 27,
-            "Preço R$ {price} não é menor que o preço atual R$ {current_price}.",
-        ),
+            "Preço R$ {price} não é menor que o preço atual R$ {current_price}.", label="Preço não reduzido"),
         ReasonDef(
             "start_in_past", _V, 28,
-            "Início ({start}) antes do recebimento; a promoção já estaria valendo.",
-        ),
-        ReasonDef("long_duration", _V, 29, "Promoção dura {days} dias."),
+            "Início ({start}) antes do recebimento; a promoção já estaria valendo.", label="Início no passado"),
+        ReasonDef("long_duration", _V, 29, "Promoção dura {days} dias.", label="Duração longa"),
     )
 }
 
@@ -147,3 +138,17 @@ def make_reason(code: str, /, **values: object) -> Reason:
         message=message,
         facts={k: to_fact(v) for k, v in values.items()},
     )
+
+
+# Dashboard-only buckets that are not reason codes.
+EXTRA_LABELS: dict[str, str] = {"human_rejected": "Rejeitada na revisão"}
+
+
+def labels() -> dict[str, dict[str, object]]:
+    """Catalogue view exported to the frontend (frontend/lib/reason-labels.json)."""
+    out: dict[str, dict[str, object]] = {
+        d.code: {"label": d.label, "severity": d.severity.value, "priority": d.priority} for d in CATALOGUE.values()
+    }
+    for code, label in EXTRA_LABELS.items():
+        out[code] = {"label": label, "severity": "reject", "priority": 99}
+    return out
