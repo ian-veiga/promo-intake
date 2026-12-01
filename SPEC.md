@@ -299,7 +299,7 @@ If a rule change alters these lists, stop and get Ian's explicit OK before updat
 
 ## 7. AI usage
 
-Provider: **OpenAI** (changed from Anthropic on 01/12: Ian already has credit there). Model: small/cheap model via `OPENAI_MODEL` env var (default `gpt-6-luna`, "most efficient model for focused, high-volume tasks" on the OpenAI models page). Key in `OPENAI_API_KEY`. **Spending limit set in the OpenAI dashboard.** Responses API with a strict JSON schema. Timeout 20 s, 1 retry, then fallback. Nothing else in this section changes: the provider is behind `backend/app/ai.py` only.
+Provider: **OpenAI** (changed from Anthropic on 01/12: Ian already has credit there). Model: small/cheap model via `OPENAI_MODEL` env var (default `gpt-6-luna`, "most efficient model for focused, high-volume tasks" on the OpenAI models page). Key in `OPENAI_API_KEY`. **Spending limit set in the OpenAI dashboard (US$ 3/month on the key's project, set 01/12).** Responses API with a strict JSON schema. Timeout 20 s, 1 retry, then fallback. Nothing else in this section changes: the provider is behind `backend/app/ai.py` only.
 
 Every AI output is **checked by code** before use.
 
