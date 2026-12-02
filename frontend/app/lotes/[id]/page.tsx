@@ -5,6 +5,8 @@ import { select } from "@/lib/db";
 import { dateBR, dateTimeBR } from "@/lib/format";
 import type { ReceivedRow, UploadSummary } from "@/lib/types";
 
+import { StatCard } from "../../_components/stat-card";
+
 import { EnrichTrigger } from "./enrich-trigger";
 import { RowsTabs } from "./rows-tabs";
 
@@ -48,10 +50,10 @@ async function UploadContent({ params }: { params: Promise<{ id: string }> }) {
       </div>
 
       <section className="grid gap-3 sm:grid-cols-4">
-        <Total label="Recebidas" value={summary.received} tone="slate" />
-        <Total label="Cadastradas" value={summary.registered} tone="emerald" />
-        <Total label="Em revisão" value={summary.review} tone="amber" />
-        <Total label="Rejeitadas" value={summary.rejected} tone="red" />
+        <StatCard label="Recebidas" value={summary.received} />
+        <StatCard label="Cadastradas" value={summary.registered} tone="emerald" />
+        <StatCard label="Em revisão" value={summary.review} tone="amber" />
+        <StatCard label="Rejeitadas" value={summary.rejected} tone="red" />
       </section>
       <p className={`text-xs ${checkOk ? "text-slate-500" : "font-medium text-red-700"}`}>
         Conferência: {summary.received} recebidas = {summary.registered} + {summary.review} + {summary.rejected}{" "}
@@ -71,19 +73,3 @@ type Invariants = {
   registered_matches_erp: boolean;
   erp_rows_are_registered: boolean;
 };
-
-const TONES = {
-  slate: "border-slate-200 bg-white",
-  emerald: "border-emerald-200 bg-emerald-50",
-  amber: "border-amber-200 bg-amber-50",
-  red: "border-red-200 bg-red-50",
-} as const;
-
-function Total({ label, value, tone }: { label: string; value: number; tone: keyof typeof TONES }) {
-  return (
-    <div className={`rounded-lg border p-4 ${TONES[tone]}`}>
-      <div className="text-sm text-slate-600">{label}</div>
-      <div className="text-3xl font-semibold tabular-nums">{value}</div>
-    </div>
-  );
-}
