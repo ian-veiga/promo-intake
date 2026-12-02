@@ -331,8 +331,9 @@ All format normalization of known patterns, every validation rule, the status de
 
 1. **Enviar planilha:** file input + "Data de recebimento" (defaults to today, editable; use 30/11/2026 for the provided file). On AI mapping: confirmation panel. On duplicate file: "Este arquivo já foi processado em {data}."
 2. **Resultado do lote:** totals banner, then three tabs: Cadastradas / Em revisão / Rejeitadas. Each row: id, product, branch, price, dates, requester, primary reason, all reasons (expandable), normalization notes, AI explanation/suggestion when present. Review rows: **Aprovar** and **Rejeitar** (Rejeitar requires a note). Errors from `approve_row` are shown inline.
-3. **Dashboard** (§9).
-4. **Promoções vigentes:** the view, with stage badges.
+3. **Resultados** (added 02/12, Ian's request: the three lists were only reachable from a batch link): every row from every batch in the same three tabs, optional batch filter, approve/reject inline. Totals from `dashboard_kpis`, same as the dashboard. Tabs are deep-linkable (`?tab=review`); KPI cards on the dashboard, results and batch pages link to their list.
+4. **Dashboard** (§9).
+5. **Promoções vigentes:** the view, with stage badges.
 
 ---
 
