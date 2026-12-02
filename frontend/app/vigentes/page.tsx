@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { select } from "@/lib/db";
@@ -33,7 +34,7 @@ const STAGES: Record<Stage, { label: string; className: string }> = {
 export default function VigentesPage({ searchParams }: PageProps<"/vigentes">) {
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="ERP" title="Promoções cadastradas">
+      <PageHeader eyebrow="Promoções no ERP" title="Promoções cadastradas">
         A tabela que faz o papel do ERP. A situação (vigente, agendada, encerrada) é calculada pelas datas a cada consulta,
         no horário de Recife; nada disso fica gravado.
       </PageHeader>
@@ -45,6 +46,7 @@ export default function VigentesPage({ searchParams }: PageProps<"/vigentes">) {
 }
 
 async function List({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await connection(); // always fresh from the database; never prerendered
   const sp = await searchParams;
   const raw = Array.isArray(sp.stage) ? sp.stage[0] : sp.stage;
   const stage = raw && raw in STAGES ? (raw as Stage) : undefined;

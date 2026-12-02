@@ -117,6 +117,9 @@ export function UploadForm({ today }: { today: string }) {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <label className="grid gap-1 text-sm">
             <span className="font-medium text-ink">Data de recebimento</span>
+            <span className="text-xs text-stone-500">
+              Define quais promoções já terminaram. Arquivo de exemplo: 30/11/2026.
+            </span>
             <input
               type="date"
               value={receivedOn}

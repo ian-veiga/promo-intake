@@ -21,7 +21,7 @@ const NAV: NavItem[] = [
   // A batch page (/lotes/1) is a filtered view of the results, so it highlights "Resultados".
   { href: "/resultados", label: "Resultados", also: ["/lotes"] },
   { href: "/dashboard", label: "Dashboard" },
-  { href: "/vigentes", label: "Promoções vigentes" },
+  { href: "/vigentes", label: "Promoções no ERP" },
 ];
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
