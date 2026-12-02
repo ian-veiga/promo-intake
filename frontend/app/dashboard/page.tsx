@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { rpc, select } from "@/lib/db";
@@ -60,6 +61,7 @@ function clean(sp: Record<string, string | string[] | undefined>): Filters {
 }
 
 async function DashboardContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await connection(); // always fresh from the database; never prerendered
   const f = clean(await searchParams);
   const args = {
     p_upload_id: f.upload ? Number(f.upload) : null,
