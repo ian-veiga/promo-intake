@@ -4,6 +4,8 @@ import { rpc, select } from "@/lib/db";
 import { reasonLabel } from "@/lib/format";
 import type { UploadSummary } from "@/lib/types";
 
+import { StatCard } from "../_components/stat-card";
+
 // Every number on this page comes from a dashboard_* SQL function (supabase/migrations/004_dashboard.sql).
 // "Ver origem" shows that function's SQL as stored in the database (dashboard_sources()).
 
@@ -19,7 +21,12 @@ type Source = { name: string; definition: string };
 export default function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
+        <p className="text-sm text-slate-600">
+          Todos os números vêm de funções SQL no banco. Clique em <strong>ver origem</strong> para ver a consulta.
+        </p>
+      </div>
       <Suspense fallback={<p className="text-slate-500">Carregando…</p>}>
         <DashboardContent searchParams={searchParams} />
       </Suspense>
@@ -76,25 +83,30 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Record
 
   return (
     <div className="space-y-8">
-      <form method="get" className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-4 text-sm">
+      <form
+        method="get"
+        className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto_auto_auto] lg:items-end"
+      >
         <FilterSelect name="upload" label="Lote" value={f.upload} options={uploads.map((u) => [String(u.upload_id), `#${u.upload_id} · ${u.file_name}`])} />
         <FilterSelect name="branch" label="Filial" value={f.branch} options={branchList.map((b) => [b.code, `${b.code} · ${b.name}`])} />
         <FilterSelect name="product" label="Produto" value={f.product} options={productList.map((p) => [p.code, `${p.code} · ${p.description}`])} />
         <label className="grid gap-1">
           <span className="text-slate-600">De</span>
-          <input type="date" name="from" defaultValue={f.from} className="rounded border border-slate-300 p-1.5" />
+          <input type="date" name="from" defaultValue={f.from} className="rounded-md border border-slate-300 p-1.5" />
         </label>
         <label className="grid gap-1">
           <span className="text-slate-600">Até</span>
-          <input type="date" name="to" defaultValue={f.to} className="rounded border border-slate-300 p-1.5" />
+          <input type="date" name="to" defaultValue={f.to} className="rounded-md border border-slate-300 p-1.5" />
         </label>
-        <button className="rounded bg-slate-900 px-4 py-2 font-medium text-white">Filtrar</button>
-        <a href="/dashboard" className="px-2 py-2 text-slate-600 hover:underline">
-          Limpar
-        </a>
+        <div className="flex gap-2">
+          <button className="rounded-md bg-slate-900 px-4 py-2 font-medium text-white hover:bg-slate-700">Filtrar</button>
+          <a href="/dashboard" className="rounded-md px-3 py-2 text-slate-600 hover:bg-slate-100">
+            Limpar
+          </a>
+        </div>
       </form>
       {periodActive && (
-        <p className="-mt-5 text-xs text-slate-500">
+        <p className="-mt-6 text-xs text-slate-500">
           Filtro de período ativo: entram as linhas cuja promoção se sobrepõe ao período. Linhas sem datas válidas ficam de
           fora.
         </p>
@@ -102,10 +114,10 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Record
 
       <section className="space-y-2">
         <div className="grid gap-3 sm:grid-cols-4">
-          <Kpi label="Recebidas" value={k.received} />
-          <Kpi label="Cadastradas" value={k.registered} />
-          <Kpi label="Em revisão" value={k.review} />
-          <Kpi label="Rejeitadas" value={k.rejected} />
+          <StatCard label="Recebidas" value={k.received} />
+          <StatCard label="Cadastradas" value={k.registered} tone="emerald" />
+          <StatCard label="Em revisão" value={k.review} tone="amber" />
+          <StatCard label="Rejeitadas" value={k.rejected} tone="red" />
         </div>
         <p className={`text-xs ${k.check_ok ? "text-slate-500" : "font-medium text-red-700"}`}>
           Conferência: {k.received} = {k.registered} + {k.review} + {k.rejected} {k.check_ok ? "✓" : "— não confere!"}
@@ -137,11 +149,13 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Record
       <section className="space-y-4">
         <h2 className="text-lg font-semibold">Insights</h2>
         <Insight
-          text={
-            categories.length
-              ? `Maior desconto médio nas promoções cadastradas: ${categories[0].category} (${fmtPct(categories[0].avg_discount_pct)} sobre o preço atual, ${categories[0].promotions} promoções).`
-              : "Ainda não há promoções cadastradas no filtro atual."
-          }
+          {...(categories.length
+            ? {
+                metric: fmtPct(categories[0].avg_discount_pct),
+                title: `Maior desconto médio: ${categories[0].category}`,
+                detail: `Sobre o preço atual, em ${categories[0].promotions} promoções cadastradas.`,
+              }
+            : { title: "Ainda não há promoções cadastradas no filtro atual." })}
           sql={sql.dashboard_avg_discount_by_category}
         >
           <MiniTable
@@ -150,11 +164,13 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Record
           />
         </Insight>
         <Insight
-          text={
-            topBranch && topBranch.exceptions > 0
-              ? `Filial ativa com maior taxa de exceções: ${topBranch.branch_code} · ${topBranch.branch_name} (${fmtPct(topBranch.exception_rate_pct)}: ${topBranch.exceptions} de ${topBranch.received} linhas foram para revisão ou rejeição).`
-              : "Nenhuma exceção em filiais ativas no filtro atual."
-          }
+          {...(topBranch && topBranch.exceptions > 0
+            ? {
+                metric: fmtPct(topBranch.exception_rate_pct),
+                title: `Filial ativa com maior taxa de exceções: ${topBranch.branch_code} · ${topBranch.branch_name}`,
+                detail: `${topBranch.exceptions} de ${topBranch.received} linhas foram para revisão ou rejeição.`,
+              }
+            : { title: "Nenhuma exceção em filiais ativas no filtro atual." })}
           sql={sql.dashboard_branch_exception_rate}
         >
           <MiniTable
@@ -163,11 +179,13 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Record
           />
         </Insight>
         <Insight
-          text={
-            topRequester
-              ? `Solicitante com mais exceções: ${topRequester.requester} (${topRequester.exceptions} de ${topRequester.received} linhas).`
-              : "Nenhuma exceção por solicitante no filtro atual."
-          }
+          {...(topRequester
+            ? {
+                metric: String(topRequester.exceptions),
+                title: `Solicitante com mais exceções: ${topRequester.requester}`,
+                detail: `${topRequester.exceptions} de ${topRequester.received} linhas enviadas foram para revisão ou rejeição.`,
+              }
+            : { title: "Nenhuma exceção por solicitante no filtro atual." })}
           sql={sql.dashboard_requester_exceptions}
         >
           <MiniTable
@@ -188,7 +206,7 @@ function FilterSelect({ name, label, value, options }: { name: string; label: st
   return (
     <label className="grid gap-1">
       <span className="text-slate-600">{label}</span>
-      <select name={name} defaultValue={value ?? ""} className="max-w-56 rounded border border-slate-300 bg-white p-1.5">
+      <select name={name} defaultValue={value ?? ""} className="w-full rounded-md border border-slate-300 bg-white p-1.5">
         <option value="">Todos</option>
         {options.map(([v, l]) => (
           <option key={v} value={v}>
@@ -200,26 +218,17 @@ function FilterSelect({ name, label, value, options }: { name: string; label: st
   );
 }
 
-function Kpi({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4">
-      <div className="text-sm text-slate-600">{label}</div>
-      <div className="text-3xl font-semibold tabular-nums">{value}</div>
-    </div>
-  );
-}
-
 // Single-series horizontal bars: one hue, direct value labels, hover tooltip, no legend.
 function RejectionBars({ data, total }: { data: ReasonCount[]; total: number }) {
   const max = Math.max(...data.map((d) => d.total));
   return (
-    <div className="space-y-0.5 rounded-lg border border-slate-200 bg-white p-4" role="img" aria-label={`Rejeições por motivo, total ${total}`}>
+    <div className="space-y-0.5 rounded-xl border border-slate-200 bg-white p-4" role="img" aria-label={`Rejeições por motivo, total ${total}`}>
       {data.map((d) => (
         <div key={d.reason} className="group grid grid-cols-[12rem_1fr_3rem] items-center gap-3 py-1 text-sm" title={`${reasonLabel(d.reason)}: ${d.total}`}>
           <span className="truncate text-slate-700">{reasonLabel(d.reason)}</span>
           <div className="h-5">
             <div
-              className="h-full rounded-r-[4px] bg-blue-600 transition-opacity group-hover:opacity-80"
+              className="h-full rounded-r-[4px] bg-red-500 transition-opacity group-hover:opacity-80"
               style={{ width: `${(d.total / max) * 100}%` }}
             />
           </div>
@@ -245,10 +254,28 @@ function Origin({ sql, also, children }: { sql?: string; also?: string; children
   );
 }
 
-function Insight({ text, sql, children }: { text: string; sql?: string; children?: React.ReactNode }) {
+function Insight({
+  metric,
+  title,
+  detail,
+  sql,
+  children,
+}: {
+  metric?: string;
+  title: string;
+  detail?: string;
+  sql?: string;
+  children?: React.ReactNode;
+}) {
   return (
-    <div className="space-y-1 rounded-lg border border-slate-200 bg-white p-4">
-      <p>{text}</p>
+    <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+      <div className="flex items-start gap-4">
+        {metric && <div className="min-w-20 text-3xl font-semibold tracking-tight tabular-nums">{metric}</div>}
+        <div className="space-y-0.5 pt-0.5">
+          <p className="font-medium">{title}</p>
+          {detail && <p className="text-sm text-slate-600">{detail}</p>}
+        </div>
+      </div>
       <Origin sql={sql}>{children}</Origin>
     </div>
   );
