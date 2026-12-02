@@ -83,6 +83,8 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Record
   ]);
   const k = kpiRows[0];
   const sql = Object.fromEntries(sources.map((s) => [s.name, s.definition]));
+  // The exact call behind every number on screen, with the current filters, to paste in the Supabase SQL editor.
+  const call = sqlCall(args);
   const periodActive = Boolean(f.from || f.to);
   const topBranch = branches[0];
   const topRequester = requesters.find((r) => r.exceptions > 0);
@@ -133,7 +135,7 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Record
         <p className={`text-xs ${k.check_ok ? "text-stone-500" : "font-medium text-red-700"}`}>
           Conferência: {k.received} = {k.registered} + {k.review} + {k.rejected} {k.check_ok ? "✓" : "— não confere!"}
         </p>
-        <Origin sql={sql.dashboard_kpis} also={sql.dashboard_rows} />
+        <Origin name="dashboard_kpis" defs={sql} call={call} base="dashboard_rows" />
       </section>
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
@@ -148,17 +150,8 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Record
           ) : (
             <RejectionBars data={reasons} total={k.rejected} />
           )}
-          <Origin sql={sql.dashboard_rejections_by_reason} also={sql.dashboard_rows}>
-            <table className="mt-2 text-xs">
-              <tbody>
-                {reasons.map((r) => (
-                  <tr key={r.reason}>
-                    <td className="pr-4 font-mono">{r.reason}</td>
-                    <td className="font-mono tabular-nums">{r.total}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <Origin name="dashboard_rejections_by_reason" defs={sql} call={call} base="dashboard_rows">
+            <MiniTable head={["Código do motivo", "Linhas"]} rows={reasons.map((r) => [r.reason, String(r.total)])} />
           </Origin>
         </section>
 
@@ -172,7 +165,7 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Record
                   detail: `${topBranch.exceptions} de ${topBranch.received} linhas foram para revisão ou rejeição (só filiais ativas).`,
                 }
               : { title: "Nenhuma exceção em filiais ativas no filtro atual." })}
-            sql={sql.dashboard_branch_exception_rate}
+            origin={{ name: "dashboard_branch_exception_rate", defs: sql, call }}
           >
             <MiniTable
               head={["Filial", "Linhas", "Exceções", "Taxa"]}
@@ -187,7 +180,7 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Record
                   detail: `Sobre o preço atual, em ${categories[0].promotions} promoções cadastradas.`,
                 }
               : { title: "Ainda não há promoções cadastradas no filtro atual." })}
-            sql={sql.dashboard_avg_discount_by_category}
+            origin={{ name: "dashboard_avg_discount_by_category", defs: sql, call }}
           >
             <MiniTable
               head={["Categoria", "Promoções", "Desconto médio"]}
@@ -202,7 +195,7 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Record
                   detail: `${topRequester.exceptions} de ${topRequester.received} linhas enviadas foram para revisão ou rejeição.`,
                 }
               : { title: "Nenhuma exceção por solicitante no filtro atual." })}
-            sql={sql.dashboard_requester_exceptions}
+            origin={{ name: "dashboard_requester_exceptions", defs: sql, call }}
           >
             <MiniTable
               head={["Solicitante", "Linhas", "Exceções"]}
@@ -267,19 +260,65 @@ function RejectionBars({ data, total }: { data: ReasonCount[]; total: number }) 
   );
 }
 
-function Origin({ sql, also, children }: { sql?: string; also?: string; children?: React.ReactNode }) {
+type OriginProps = { name: string; defs: Record<string, string>; call: string; base?: string };
+
+function sqlCall(args: Record<string, string | number | null>): string {
+  const lit = (v: string | number | null) => (v === null ? "null" : typeof v === "number" ? String(v) : `'${v.replaceAll("'", "''")}'`);
+  return Object.values(args).map(lit).join(", ");
+}
+
+/** Body of a pg_get_functiondef() result (between the $function$ markers), dedented. */
+function functionBody(definition: string | undefined): string {
+  if (!definition) return "(definição não encontrada)";
+  const match = definition.match(/\$function\$([\s\S]*?)\$function\$/);
+  const lines = (match ? match[1] : definition).replace(/^\n+|\s+$/g, "").split("\n");
+  const indent = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)![0].length));
+  return lines.map((l) => l.slice(indent)).join("\n");
+}
+
+function Code({ children }: { children: string }) {
+  return (
+    <pre className="whitespace-pre-wrap break-words rounded-md border border-line bg-surface px-3 py-2 font-mono text-[11.5px] leading-relaxed text-ink">
+      {children}
+    </pre>
+  );
+}
+
+function Origin({ name, defs, call, base, children }: OriginProps & { children?: React.ReactNode }) {
   return (
     <details className="group text-xs text-stone-600">
       <summary className="inline-flex items-center gap-1 font-medium text-stone-600 hover:text-ink">
         <span aria-hidden className="font-mono transition-transform group-open:rotate-90">›</span>
         ver origem
       </summary>
-      {children}
-      {[sql, also].filter(Boolean).map((s, i) => (
-        <pre key={i} className="mt-2 overflow-x-auto rounded-lg bg-ink p-3 font-mono text-[11px] leading-relaxed text-stone-100">
-          {s}
-        </pre>
-      ))}
+      <div className="mt-2 space-y-3 rounded-lg bg-stone-100/70 p-3">
+        {children}
+        <div className="space-y-1">
+          <p className="font-medium text-stone-700">Confira no editor SQL do Supabase (com os filtros atuais):</p>
+          <Code>{`select * from ${name}(${call});`}</Code>
+        </div>
+        <div className="space-y-1">
+          <p className="font-medium text-stone-700">
+            O que a função <span className="font-mono">{name}</span> calcula:
+          </p>
+          <Code>{functionBody(defs[name])}</Code>
+        </div>
+        {base && (
+          <details className="group/base">
+            <summary className="font-medium text-stone-600 hover:text-ink">
+              <span aria-hidden className="mr-1 inline-block font-mono transition-transform group-open/base:rotate-90">›</span>
+              De onde vêm as linhas: <span className="font-mono">{base}</span> (aplica os filtros)
+            </summary>
+            <div className="mt-1">
+              <Code>{functionBody(defs[base])}</Code>
+            </div>
+          </details>
+        )}
+        <p className="text-stone-500">
+          Definida em <span className="font-mono">supabase/migrations/</span>; o texto acima vem do próprio banco
+          (<span className="font-mono">dashboard_sources()</span>).
+        </p>
+      </div>
     </details>
   );
 }
@@ -288,13 +327,13 @@ function Insight({
   metric,
   title,
   detail,
-  sql,
+  origin,
   children,
 }: {
   metric?: string;
   title: string;
   detail?: string;
-  sql?: string;
+  origin: OriginProps;
   children?: React.ReactNode;
 }) {
   return (
@@ -306,7 +345,7 @@ function Insight({
           {detail && <p className="text-sm text-stone-600">{detail}</p>}
         </div>
       </div>
-      <Origin sql={sql}>{children}</Origin>
+      <Origin {...origin}>{children}</Origin>
     </article>
   );
 }
@@ -314,27 +353,32 @@ function Insight({
 function MiniTable({ head, rows }: { head: string[]; rows: string[][] }) {
   if (rows.length === 0) return null;
   return (
-    <table className="mt-2 text-xs">
-      <thead>
-        <tr className="text-left text-stone-500">
-          {head.map((h) => (
-            <th key={h} className="pr-6">
-              {h}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r, i) => (
-          <tr key={i}>
-            {r.map((c, j) => (
-              <td key={j} className="pr-6 font-mono tabular-nums">
-                {c}
-              </td>
+    <div className="space-y-1">
+      <p className="font-medium text-stone-700">Dados retornados:</p>
+      <div className="overflow-x-auto rounded-md border border-line bg-surface">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="border-b border-line text-left text-stone-500">
+              {head.map((h, j) => (
+                <th key={h} className={`px-3 py-1.5 font-medium ${j > 0 ? "text-right" : ""}`}>
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i} className="border-t border-stone-100 first:border-t-0">
+                {r.map((c, j) => (
+                  <td key={j} className={`px-3 py-1.5 ${j > 0 ? "text-right tabular-nums" : "text-stone-700"}`}>
+                    {c}
+                  </td>
+                ))}
+              </tr>
             ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
