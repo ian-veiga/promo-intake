@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Promo Intake: upload a weekly promotions CSV, sort each row into registered / review / rejected with reasons, store everything in Supabase, show a dashboard. Technical test for a Product IA role; deadline 05/12/2026.
+Promo Intake: upload a weekly promotions CSV, sort each row into registered / review / rejected with reasons, store everything in Supabase, show a dashboard. Technical test for a Product IA role; deadline 02/12/2026 (received Fri 27/11, 5 calendar days).
 
 **Read `SPEC.md` before any non-trivial change. It is the source of truth.** If you need to deviate, say so and update SPEC.md in the same commit.
 
