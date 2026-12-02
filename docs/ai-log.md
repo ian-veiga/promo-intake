@@ -17,6 +17,10 @@ The working rules for the model live in `CLAUDE.md` (non-negotiable rules, sacre
 4. "quero terminar isso até amanhã": ingest/approve/reject migrations, `/process`, screens, dashboard, AI, rehearsal files, README.
 5. "a api vou ter que mudar para open ai, pois já tenho crédito lá": provider switch, limited to `ai.py`.
 6. Migration 006 (branch insight on active branches only), proposed by the model after reading the live dashboard and approved before it was written.
+7. 02/12, rehearsal: "faz um arquivo novo de teste igual eles vão fazer". The model wrote a 30-row file it had not seen run (cp1252, renamed columns, extra column, blank line, duplicates, conflicts with batch 1, an unreadable price and a US date) and predicted the result by running the real `reader → normalize → validate` code against batch 1, before Ian uploaded it.
+8. 02/12, design: "use as skills dashboard-designer, ui-ux-pro-max e frontend-design… não tem nenhum botão para acessar aprovados, rejeitados e pendentes". New "Resultados" page, deep-linkable tabs, clickable KPI cards, a design system (IBM Plex, status colours only). Screenshots checked against a local stand-in database before deploying.
+9. 02/12, Ian's decisions on the dashboard: "não acho que faz sentido ter [SQL] na tela do usuário… na teoria seria conectado com o ERP" → SQL removed from the screen (migration 007); "ver origem só é necessário pelo que é gerado pela IA" → origin shown only on AI explanations and AI-read values.
+10. 02/12, UX review (heuristic, by the model, not tested with users): 10 findings by severity. Ian chose 4 for today: price context on review cards, confirmation before approving a price below cost or >50% off, feedback after each decision, clearer labels.
 
 ## Mistakes and corrections
 
@@ -80,6 +84,26 @@ The working rules for the model live in `CLAUDE.md` (non-negotiable rules, sacre
 - **How it was noticed:** I checked `dashboard_branch_exception_rate()` in the database and the live page after the migration.
 - **What was done:** found the cause: the F06 number came from the dashboard **filtered by F06**, where F06 was the only branch listed. Told Ian the right answer with the full ranking from SQL. Lesson: quote a dashboard number only from the unfiltered query that produces it.
 
+### 2026-12-02 · Assumed `git push` would deploy
+- **What happened:** after the first design commits the model told Ian to `git push` and wait for Vercel. The live site did not change.
+- **How it was noticed:** the model opened the live page after the push: still the old version, while GitHub had the new commits.
+- **What was done:** the project deploys with `npx vercel --prod` (CLI), not through a GitHub integration. Ian now deploys with the CLI; connecting the repo in Vercel stays as a follow-up.
+
+### 2026-12-02 · First "ver origem" redesign was unreadable at half width
+- **What happened:** the full `CREATE FUNCTION` text was shown in a dark block inside a half-width column, with sideways scrolling.
+- **How it was noticed:** Ian's screenshot ("acho que esse código no ver origem não ficou bom").
+- **What was done:** first showed only the function body plus a ready-to-run call; then, by Ian's decision, removed SQL from the screen entirely (see prompt 9).
+
+### 2026-12-02 · Mono font for prices and percentages
+- **What happened:** the redesign set prices and percentages in IBM Plex Mono; the comma got a wide gap ("R$ 1 ,71", "66 ,7%").
+- **How it was noticed:** reading the model's own screenshots before delivering.
+- **What was done:** mono kept only for codes and IDs; numbers with decimals use the sans font with tabular figures.
+
+### 2026-12-02 · Prerender warnings in the server log (pre-existing)
+- **What happened:** pages that read filters from the URL logged `HANGING_PROMISE_REJECTION` for every Supabase call: Next 16 tried to prerender them and aborted the fetches. Pages still rendered.
+- **How it was noticed:** the server log while testing the new review card locally.
+- **What was done:** `await connection()` at the top of each data page, like the home page already had. Log clean on all five pages.
+
 ## Validated by hand
 
 - **Before any code:** the expected result for the provided file (76 / 35 / 39, with every row ID and the count per reason) was worked out in SPEC §6. The automated test only checks the code against it; it was never generated from the code.
@@ -87,5 +111,6 @@ The working rules for the model live in `CLAUDE.md` (non-negotiable rules, sacre
 - **Production run of the provided file:** 150 = 76 + 35 + 39; `select * from v_invariants` all `true`; 76 rows in `registered_promotions`; sending the same file again refused with the original date.
 - **Dashboard numbers against SQL:** rejections by reason (8/6/5/5/5/3/3/3/1 = 39), branch ranking (F05 66,7% on top after migration 006, which corrected my own wrong prediction).
 - **AI output read by a person:** sample explanations (P-073, P-103, P-031, P-015, P-020) read for tone and accuracy; the guardrail discarded 0 of 74 on the first real run. Suggestions are shown, never applied.
+- **Rehearsal with an unseen file (02/12):** prediction 11 / 9 / 10 without AI, 11 / 11 / 8 with AI; the live upload gave **30 = 11 + 11 + 8**, conferência ✓. The AI explanation for L-004 cited 90%, which is the row's real discount. The rehearsal batch was then deleted in SQL (ERP rows → rows → batch) so the live database holds only the provided file.
 - **Secrets:** key prefixes checked without printing values; keys copied to Vercel through stdin, never pasted into chat, code or commits; `git log -p` scanned for `sk-` / `eyJ` / `sb_secret`.
 - **To do by Ian before the call:** approve one review row, reject one with a note, and try to approve both P-015 and P-018 (the second must fail with the conflict message).
