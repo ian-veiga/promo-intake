@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { select } from "@/lib/db";
 import { dateBR, dateTimeBR } from "@/lib/format";
 import { isStatus } from "@/lib/status";
-import type { ReceivedRow, UploadSummary } from "@/lib/types";
+import type { Product, ReceivedRow, UploadSummary } from "@/lib/types";
 
 import { StatCard } from "../../_components/stat-card";
 import { Footnote, PageHeader, Skeleton } from "../../_components/ui";
@@ -35,12 +36,13 @@ async function UploadContent({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await connection(); // always read fresh from the database; never prerendered (same as the home page)
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^\d+$/.test(id)) notFound();
   const rawTab = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;
   const tab = isStatus(rawTab) ? rawTab : undefined;
 
-  const [summaries, invariants, rows] = await Promise.all([
+  const [summaries, invariants, rows, catalog] = await Promise.all([
     select<UploadSummary>("v_upload_summary", { select: "*", upload_id: `eq.${id}` }),
     select<Invariants>("v_invariants", { select: "*", upload_id: `eq.${id}` }),
     select<ReceivedRow>("received_rows", {
@@ -48,7 +50,9 @@ async function UploadContent({
       upload_id: `eq.${id}`,
       order: "line_number.asc",
     }),
+    select<Product>("products", { select: "code,description,current_price,cost" }),
   ]);
+  const products = Object.fromEntries(catalog.map((p) => [p.code, p]));
   const summary = summaries[0];
   if (!summary) notFound();
   for (const row of rows) row.row_reasons.sort((a, b) => a.priority - b.priority);
@@ -89,7 +93,7 @@ async function UploadContent({
 
       <EnrichTrigger uploadId={summary.upload_id} pending={needsAi} />
       {/* key: a card link changes ?tab, so the tabs start again from the new value */}
-      <RowsTabs key={tab ?? "default"} rows={rows} initialTab={tab} />
+      <RowsTabs key={tab ?? "default"} rows={rows} initialTab={tab} products={products} />
     </div>
   );
 }

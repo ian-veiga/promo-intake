@@ -2,20 +2,34 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { SparkIcon } from "@/app/_components/ui";
 import { dateBR, money, reasonLabel } from "@/lib/format";
 import { STATUS, STATUS_ORDER } from "@/lib/status";
-import type { ReceivedRow, Status } from "@/lib/types";
+import type { Product, ReceivedRow, Status } from "@/lib/types";
+
+import { AiReadOrigin, ExplanationOrigin, PriceLine } from "./row-details";
 
 type Props = {
   rows: ReceivedRow[];
   initialTab?: Status;
   showUpload?: boolean; // results page: rows from several batches, so each card links to its batch
+  products: Record<string, Product>; // catalog, for the price/cost comparison on each card
 };
 
-export function RowsTabs({ rows, initialTab, showUpload = false }: Props) {
+type Notice = { text: string; href?: string; linkText?: string };
+
+// Reasons where approving means registering a price that is risky for the margin: ask twice.
+const RISKY = new Set(["price_below_cost", "deep_discount"]);
+
+export function RowsTabs({ rows, initialTab, showUpload = false, products }: Props) {
+  const [notice, setNotice] = useState<Notice | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(t);
+  }, [notice]);
   const [tab, setTab] = useState<Status>(
     initialTab ?? (rows.some((r) => r.status === "review") ? "review" : "registered"),
   );
@@ -63,27 +77,56 @@ export function RowsTabs({ rows, initialTab, showUpload = false }: Props) {
         ) : (
           <ul className="space-y-2">
             {visible.map((row) => (
-              <RowCard key={row.id} row={row} showUpload={showUpload} />
+              <RowCard key={row.id} row={row} showUpload={showUpload} products={products} onDecided={setNotice} />
             ))}
           </ul>
+        )}
+      </div>
+
+      {/* Confirms a decision: the card leaves the review list, so say where the row went. */}
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex justify-center px-4">
+        {notice && (
+          <p className="pointer-events-auto flex animate-rise items-center gap-3 rounded-lg bg-ink px-4 py-3 text-sm text-white shadow-lg">
+            <span>{notice.text}</span>
+            {notice.href && (
+              <Link href={notice.href} className="font-medium underline underline-offset-2">
+                {notice.linkText}
+              </Link>
+            )}
+            <button onClick={() => setNotice(null)} aria-label="Fechar aviso" className="pl-1 text-stone-400 hover:text-white">
+              ×
+            </button>
+          </p>
         )}
       </div>
     </section>
   );
 }
 
-function RowCard({ row, showUpload }: { row: ReceivedRow; showUpload: boolean }) {
+function RowCard({
+  row,
+  showUpload,
+  products,
+  onDecided,
+}: {
+  row: ReceivedRow;
+  showUpload: boolean;
+  products: Record<string, Product>;
+  onDecided: (n: Notice) => void;
+}) {
   const [open, setOpen] = useState(false);
   const primary = row.row_reasons[0];
   const explanation = primary?.ai_explanation;
   const tone = STATUS[row.status];
   const price = row.promo_price !== null ? money(row.promo_price) : row.raw.preco_promocional || "—";
+  const product = products[row.product_code ?? row.suggested_product_code ?? ""];
+  const label = row.source_row_id ?? `linha ${row.line_number}`;
 
   return (
     <li className={`rounded-lg border border-l-4 border-line bg-surface p-4 text-sm ${tone.border}`}>
       <div className="grid gap-x-6 gap-y-2 md:grid-cols-[7rem_minmax(0,1fr)_auto]">
         <div className="font-mono text-xs leading-5 text-stone-500">
-          <div className="text-sm font-medium text-ink">{row.source_row_id ?? `linha ${row.line_number}`}</div>
+          <div className="text-sm font-medium text-ink">{label}</div>
           {showUpload && (
             <Link href={`/lotes/${row.upload_id}`} className="underline decoration-stone-300 underline-offset-2 hover:text-ink">
               lote #{row.upload_id}
@@ -129,17 +172,22 @@ function RowCard({ row, showUpload }: { row: ReceivedRow; showUpload: boolean })
             </span>
             <span className="text-stone-800">{primary.message}</span>
           </p>
+          {primary.code === "ai_read_value" && <AiReadOrigin reason={primary} />}
           {explanation && (
-            <p className="flex gap-2 rounded-md bg-stone-50 px-3 py-2 text-stone-700">
-              <SparkIcon className="mt-0.5 size-4 shrink-0 text-stone-500" />
-              <span>
-                <span className="sr-only">Explicação gerada por IA: </span>
-                {explanation}
-              </span>
-            </p>
+            <div className="rounded-md bg-stone-50 px-3 py-2 text-stone-700">
+              <p className="flex gap-2">
+                <SparkIcon className="mt-0.5 size-4 shrink-0 text-stone-500" />
+                <span>
+                  <span className="mr-1.5 rounded bg-stone-200 px-1.5 py-0.5 text-[11px] font-medium text-stone-700">IA</span>
+                  {explanation}
+                </span>
+              </p>
+              <ExplanationOrigin row={row} />
+            </div>
           )}
         </div>
       )}
+      {row.status !== "registered" && <PriceLine row={row} product={product} />}
       {row.decision_note && <p className="mt-2 text-stone-600">Nota da revisão: {row.decision_note}</p>}
 
       {(row.row_reasons.length > 1 || row.normalization_notes.length > 0) && (
@@ -177,15 +225,35 @@ function RowCard({ row, showUpload }: { row: ReceivedRow; showUpload: boolean })
         </div>
       )}
 
-      {row.status === "review" && <ReviewActions rowId={row.id} />}
+      {row.status === "review" && (
+        <ReviewActions
+          rowId={row.id}
+          label={label}
+          risky={row.row_reasons.some((r) => RISKY.has(r.code))}
+          riskSummary={product && row.promo_price !== null ? `${money(row.promo_price)} (custo ${money(product.cost)}, preço atual ${money(product.current_price)})` : price}
+          onDecided={onDecided}
+        />
+      )}
     </li>
   );
 }
 
-function ReviewActions({ rowId }: { rowId: number }) {
+function ReviewActions({
+  rowId,
+  label,
+  risky,
+  riskSummary,
+  onDecided,
+}: {
+  rowId: number;
+  label: string;
+  risky: boolean;
+  riskSummary: string;
+  onDecided: (n: Notice) => void;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [rejecting, setRejecting] = useState(false);
+  const [mode, setMode] = useState<"idle" | "confirm-approve" | "reject">("idle");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -203,6 +271,11 @@ function ReviewActions({ rowId }: { rowId: number }) {
         setError(typeof data.message === "string" ? data.message : "Não foi possível concluir a ação.");
         return;
       }
+      onDecided(
+        action === "approve"
+          ? { text: `${label} cadastrada no ERP.`, href: "/vigentes", linkText: "Ver promoções no ERP" }
+          : { text: `${label} rejeitada. O motivo ficou registrado.` },
+      );
       router.refresh();
     } catch (err) {
       console.error(err);
@@ -214,54 +287,78 @@ function ReviewActions({ rowId }: { rowId: number }) {
 
   return (
     <div className="mt-4 space-y-2 border-t border-line pt-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          disabled={busy}
-          onClick={() => void act("approve")}
-          className="rounded-md bg-emerald-700 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
-        >
-          {busy && !rejecting ? "Salvando…" : "Aprovar e cadastrar"}
-        </button>
-        {!rejecting ? (
+      {mode === "idle" && (
+        <div className="flex flex-wrap items-center gap-2">
           <button
             disabled={busy}
-            onClick={() => setRejecting(true)}
+            onClick={() => (risky ? setMode("confirm-approve") : void act("approve"))}
+            className="rounded-md bg-emerald-700 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+          >
+            {busy ? "Salvando…" : "Aprovar e cadastrar"}
+          </button>
+          <button
+            disabled={busy}
+            onClick={() => setMode("reject")}
             className="rounded-md border border-red-300 bg-surface px-4 py-2 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
           >
             Rejeitar
           </button>
-        ) : (
-          <form
-            className="flex flex-wrap items-center gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void act("reject");
-            }}
-          >
-            <label className="sr-only" htmlFor={`nota-${rowId}`}>
-              Motivo da rejeição
-            </label>
-            <input
-              id={`nota-${rowId}`}
-              autoFocus
-              required
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Motivo da rejeição (obrigatório)"
-              className="w-72 rounded-md border border-stone-300 bg-surface px-3 py-2 text-xs"
-            />
+        </div>
+      )}
+
+      {mode === "confirm-approve" && (
+        <div role="alertdialog" aria-label="Confirmar cadastro" className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs">
+          <p className="text-amber-900">
+            <strong>Confirme o preço:</strong> cadastrar no ERP por {riskSummary}? Isso não pode ser desfeito por aqui.
+          </p>
+          <div className="flex flex-wrap gap-2">
             <button
-              disabled={busy || !note.trim()}
-              className="rounded-md bg-red-700 px-4 py-2 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-50"
+              autoFocus
+              disabled={busy}
+              onClick={() => void act("approve")}
+              className="rounded-md bg-emerald-700 px-4 py-2 font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
             >
-              {busy ? "Salvando…" : "Confirmar rejeição"}
+              {busy ? "Salvando…" : "Sim, cadastrar"}
             </button>
-            <button type="button" onClick={() => setRejecting(false)} className="px-2 py-2 text-xs text-stone-600 hover:text-ink">
-              Cancelar
+            <button type="button" onClick={() => setMode("idle")} className="rounded-md px-3 py-2 text-stone-700 hover:bg-amber-100">
+              Voltar
             </button>
-          </form>
-        )}
-      </div>
+          </div>
+        </div>
+      )}
+
+      {mode === "reject" && (
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void act("reject");
+          }}
+        >
+          <label className="sr-only" htmlFor={`nota-${rowId}`}>
+            Motivo da rejeição
+          </label>
+          <input
+            id={`nota-${rowId}`}
+            autoFocus
+            required
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Motivo da rejeição (obrigatório)"
+            className="w-72 rounded-md border border-stone-300 bg-surface px-3 py-2 text-xs"
+          />
+          <button
+            disabled={busy || !note.trim()}
+            className="rounded-md bg-red-700 px-4 py-2 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-50"
+          >
+            {busy ? "Salvando…" : "Confirmar rejeição"}
+          </button>
+          <button type="button" onClick={() => setMode("idle")} className="px-2 py-2 text-xs text-stone-600 hover:text-ink">
+            Cancelar
+          </button>
+        </form>
+      )}
+
       {error && (
         <p role="alert" className="text-xs text-red-700">
           {error}

@@ -1,8 +1,9 @@
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { rpc, select } from "@/lib/db";
 import { isStatus } from "@/lib/status";
-import type { ReceivedRow, UploadSummary } from "@/lib/types";
+import type { Product, ReceivedRow, UploadSummary } from "@/lib/types";
 
 import { RowsTabs } from "../lotes/[id]/rows-tabs";
 import { StatCard } from "../_components/stat-card";
@@ -35,6 +36,7 @@ export default function ResultsPage({ searchParams }: PageProps<"/resultados">) 
 }
 
 async function ResultsContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await connection(); // always fresh from the database; never prerendered
   const sp = await searchParams;
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]?.[0] : (sp[k] as string | undefined));
   const rawTab = one("tab");
@@ -48,7 +50,7 @@ async function ResultsContent({ searchParams }: { searchParams: Promise<Record<s
   };
   if (upload) rowParams.upload_id = `eq.${upload}`;
 
-  const [kpiRows, uploads, rows] = await Promise.all([
+  const [kpiRows, uploads, rows, catalog] = await Promise.all([
     rpc<Kpis[]>("dashboard_kpis", {
       p_upload_id: upload ? Number(upload) : null,
       p_branch: null,
@@ -58,7 +60,9 @@ async function ResultsContent({ searchParams }: { searchParams: Promise<Record<s
     }),
     select<UploadSummary>("v_upload_summary", { select: "upload_id,file_name,received_on", order: "upload_id.desc" }),
     select<ReceivedRow>("received_rows", rowParams),
+    select<Product>("products", { select: "code,description,current_price,cost" }),
   ]);
+  const products = Object.fromEntries(catalog.map((p) => [p.code, p]));
   for (const row of rows) row.row_reasons.sort((a, b) => a.priority - b.priority);
   const k = kpiRows[0];
   const link = (status: string) => `/resultados?tab=${status}${upload ? `&lote=${upload}` : ""}`;
@@ -94,7 +98,7 @@ async function ResultsContent({ searchParams }: { searchParams: Promise<Record<s
         </Footnote>
       </section>
 
-      <RowsTabs key={`${tab ?? "default"}-${upload ?? "all"}`} rows={rows} initialTab={tab} showUpload={!upload} />
+      <RowsTabs key={`${tab ?? "default"}-${upload ?? "all"}`} rows={rows} initialTab={tab} showUpload={!upload} products={products} />
     </div>
   );
 }

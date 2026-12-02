@@ -1,5 +1,7 @@
 export type Status = "registered" | "review" | "rejected";
 
+export type Product = { code: string; description: string; current_price: number; cost: number };
+
 export type RowReason = {
   code: string;
   severity: "reject" | "review";
