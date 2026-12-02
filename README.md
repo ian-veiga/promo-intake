@@ -19,8 +19,7 @@ Navegador ── POST /svc/api/enrich/{id} ──► explicações da IA, confer
 ```
 
 - **Rejeitada** = cadastrar é impossível ou não faz sentido (produto ou filial inexistente, filial encerrada, preço ou data faltando ou ilegível, datas invertidas, promoção já encerrada, linha duplicada). **Em revisão** = dá para cadastrar, mas há risco (abaixo do custo, desconto acima de 50%, preço não menor que o atual, conflitos, duração longa, código recuperado pela descrição, descrição divergente, valor lido pela IA). Quando as duas coisas se aplicam, a rejeição vence, e todos os motivos ficam guardados.
-- O arquivo fornecido (recebido em 30/11/2026) dá **150 = 76 cadastradas + 35 em revisão + 39 rejeitadas**. O teste `backend/tests/test_validate.py` confere isso com os IDs exatos de cada linha.
-- **O banco também recusa dado errado:** chaves estrangeiras, checagens, uma regra de exclusão (`btree_gist`) que impede promoções sobrepostas para o mesmo produto e filial, e um gatilho que recusa filial encerrada. É a segunda linha de defesa, atrás das regras em Python.
+- **O banco também recusa dado errado:** chaves estrangeiras, checagens, uma regra de exclusão que impede promoções sobrepostas para o mesmo produto e filial, e um gatilho que recusa filial encerrada. É a segunda linha de defesa, atrás das regras em Python.
 - **O mesmo arquivo enviado duas vezes** (identificado pelo SHA-256 dos bytes) é recusado antes do processamento. Arquivos novos são comparados com o que já está cadastrado ou pendente de revisão.
 - **"Vigente / agendada / encerrada"** é calculado pelas datas no fuso `America/Recife` (view `v_promotion_stages`). Esse estado nunca é gravado.
 
@@ -141,4 +140,3 @@ data/                        os 3 CSVs fornecidos (fictícios)
 - Nenhuma linha é corrigida sozinha: datas invertidas e preços suspeitos exigem um novo arquivo ou a decisão de uma pessoa.
 - Nas regras, a comparação de descrição é exata (ignorando maiúsculas e espaços); a aproximação fica só como sugestão da IA.
 - As explicações da IA são "melhor esforço" e chegam depois que as listas aparecem; linhas sem explicação mostram a mensagem fixa.
-- Até 2 MB por arquivo, só `.csv`. A checagem contra promoções existentes lê no máximo 1000 linhas por consulta (limite de página do banco).
