@@ -63,7 +63,7 @@ Cinco linhas têm dois problemas (por exemplo, datas invertidas **e** abaixo do 
 
 | Tarefa | Quem faz | Por quê |
 |---|---|---|
-| Correção de formatos, todas as regras de validação, o status, todos os números do dashboard, as frases de insight | **Regras fixas / SQL** | Mesmo arquivo → mesmo resultado; dá para testar; todo número pode ser rastreado até uma consulta (o "ver origem" do dashboard mostra o SQL gravado no banco) |
+| Correção de formatos, todas as regras de validação, o status, todos os números do dashboard, as frases de insight | **Regras fixas / SQL** | Mesmo arquivo → mesmo resultado; dá para testar; todo número pode ser rastreado até uma função SQL (veja "Como conferir um número do dashboard") |
 | Explicar uma exceção em português simples, com uma ação sugerida | IA | Redigir é tarefa de escrita. **Todo número citado no texto precisa existir nos dados daquela linha**, senão o texto é descartado |
 | Propor o mapeamento de colunas de uma planilha em formato desconhecido | IA + **o usuário confirma** | Conferido pelo código (campos conhecidos, cada um usado uma vez, obrigatórios presentes, conteúdo plausível); nada é gravado antes do clique |
 | Ler um valor que nenhuma regra consegue ler ("1º de dezembro") | IA | A linha vai **sempre para revisão**; um valor legível mas errado (`F0A`) nunca é enviado à IA |
@@ -74,6 +74,21 @@ Se a IA falhar, passar do tempo (20 s, 1 nova tentativa), recusar, devolver um J
 ## Por que Supabase
 
 É um Postgres gerenciado com regras de verdade no banco: regra de exclusão contra sobreposição, chaves estrangeiras e checagens. Também oferece transações por meio de funções do Postgres, views para o que é calculado e um editor SQL onde qualquer número do dashboard pode ser recalculado ao vivo na apresentação. Tudo fica em SQL versionado em `supabase/migrations/`. O RLS está ligado em todas as tabelas, sem nenhuma política: só o servidor, com a chave secreta, lê ou grava, e nada no navegador acessa o banco.
+
+## Como conferir um número do dashboard
+
+O SQL não aparece na tela: quem usa o painel é o time comercial e a diretoria, e numa versão real esses números viriam do ERP. Para rastrear um número até o banco, abra o editor SQL do Supabase e rode a mesma função que a tela chama. Os parâmetros são sempre `(lote, filial, produto, de, até)`; `null` = sem filtro.
+
+```sql
+select * from dashboard_kpis(null, null, null, null, null);                    -- recebidas, cadastradas, em revisão, rejeitadas
+select * from dashboard_rejections_by_reason(null, null, null, null, null);    -- barras de rejeição
+select * from dashboard_branch_exception_rate(null, null, null, null, null);   -- insight da filial
+select * from dashboard_avg_discount_by_category(null, null, null, null, null);
+select * from dashboard_requester_exceptions(null, null, null, null, null);
+select * from dashboard_kpis(1, 'F05', null, null, null);                      -- exemplo com filtros: lote 1, filial F05
+```
+
+Todas leem as linhas já filtradas de `dashboard_rows(...)`, definida em `supabase/migrations/004_dashboard.sql`. Para ver as linhas por trás de um número: `select * from dashboard_rows(null, null, null, null, null) where status = 'rejected';`.
 
 ## Como rodar localmente
 
@@ -115,7 +130,7 @@ backend/app/                 reader, normalize, reasons, validate (função pura
 backend/scripts/             seed_reference.py, export_reason_labels.py
 backend/tests/               teste do arquivo fornecido, um teste por motivo, proteções da IA, arquivos de ensaio
 frontend/app/                Enviar planilha, Lote, Dashboard, Promoções vigentes, /api/rows/{id}/approve|reject
-supabase/migrations/         001 estrutura · 002 gravação do lote · 003 decisões · 004 dashboard · 005 notas da IA · 006 insight por filial ativa
+supabase/migrations/         001 estrutura · 002 gravação do lote · 003 decisões · 004 dashboard · 005 notas da IA · 006 insight por filial ativa · 007 remove dashboard_sources
 data/                        os 3 CSVs fornecidos (fictícios)
 ```
 
