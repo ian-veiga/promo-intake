@@ -12,6 +12,12 @@ const TABS: { status: Status; label: string }[] = [
   { status: "rejected", label: "Rejeitadas" },
 ];
 
+const ACCENT: Record<Status, { border: string; chip: string; dot: string }> = {
+  registered: { border: "border-l-emerald-400", chip: "bg-emerald-50 text-emerald-800", dot: "bg-emerald-500" },
+  review: { border: "border-l-amber-400", chip: "bg-amber-100 text-amber-900", dot: "bg-amber-500" },
+  rejected: { border: "border-l-red-400", chip: "bg-red-100 text-red-800", dot: "bg-red-500" },
+};
+
 export function RowsTabs({ rows }: { rows: ReceivedRow[] }) {
   const [tab, setTab] = useState<Status>(rows.some((r) => r.status === "review") ? "review" : "registered");
   const visible = rows.filter((r) => r.status === tab);
@@ -31,6 +37,7 @@ export function RowsTabs({ rows }: { rows: ReceivedRow[] }) {
                 tab === t.status ? "border-slate-900 font-medium" : "border-transparent text-slate-500 hover:text-slate-800"
               }`}
             >
+              <span aria-hidden className={`mr-2 inline-block size-2 rounded-full ${ACCENT[t.status].dot}`} />
               {t.label} <span className="tabular-nums text-slate-400">({n})</span>
             </button>
           );
@@ -56,7 +63,7 @@ function RowCard({ row }: { row: ReceivedRow }) {
   const product = row.product_code ?? (row.suggested_product_code ? `${row.suggested_product_code} (sugerido)` : "—");
 
   return (
-    <li className="rounded-lg border border-slate-200 bg-white p-4 text-sm">
+    <li className={`rounded-lg border border-l-4 border-slate-200 bg-white p-4 text-sm ${ACCENT[row.status].border}`}>
       <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
         <span className="font-mono font-medium">{row.source_row_id ?? `linha ${row.line_number}`}</span>
         <span>
@@ -76,7 +83,9 @@ function RowCard({ row }: { row: ReceivedRow }) {
       {primary && (
         <div className="mt-2 space-y-1">
           <p>
-            <span className="mr-2 rounded bg-slate-100 px-2 py-0.5 text-xs font-medium">{reasonLabel(primary.code)}</span>
+            <span className={`mr-2 rounded px-2 py-0.5 text-xs font-medium ${ACCENT[row.status].chip}`}>
+              {reasonLabel(primary.code)}
+            </span>
             {primary.message}
           </p>
           {explanation && <p className="text-slate-600">💬 {explanation}</p>}
