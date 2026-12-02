@@ -23,6 +23,12 @@ export function UploadForm({ today }: { today: string }) {
   const [file, setFile] = useState<File | null>(null);
   const [receivedOn, setReceivedOn] = useState(today);
   const [state, setState] = useState<State>({ kind: "idle" });
+  const [dragging, setDragging] = useState(false);
+
+  function pick(next: File | null) {
+    setFile(next);
+    setState({ kind: "idle" });
+  }
 
   async function send(mapping?: Record<string, string>) {
     if (!file) {
@@ -67,45 +73,70 @@ export function UploadForm({ today }: { today: string }) {
   return (
     <div className="space-y-6">
       <form
-        className="grid gap-4 rounded-lg border border-slate-200 bg-white p-6 sm:grid-cols-[1fr_auto_auto] sm:items-end"
+        className="space-y-4 rounded-xl border border-line bg-surface p-5"
         onSubmit={(e) => {
           e.preventDefault();
           void send();
         }}
       >
-        <label className="grid gap-1 text-sm">
-          <span className="font-medium">Planilha (.csv, até 2 MB)</span>
+        <label
+          htmlFor="arquivo"
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            pick(e.dataTransfer.files?.[0] ?? null);
+          }}
+          className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-6 py-8 text-center transition-colors ${
+            dragging ? "border-ink bg-stone-50" : file ? "border-emerald-400 bg-emerald-50/50" : "border-stone-300 hover:border-stone-500"
+          }`}
+        >
+          {file ? (
+            <>
+              <span className="font-mono text-sm font-medium text-ink">{file.name}</span>
+              <span className="text-xs text-stone-500">{(file.size / 1024).toFixed(1)} KB · clique para trocar</span>
+            </>
+          ) : (
+            <>
+              <span className="font-medium text-ink">Arraste o arquivo .csv aqui ou clique para escolher</span>
+              <span className="text-xs text-stone-500">Até 2 MB · separador ; , ou tabulação · colunas com nomes diferentes são aceitas</span>
+            </>
+          )}
           <input
+            id="arquivo"
             type="file"
             accept=".csv,text/csv"
-            onChange={(e) => {
-              setFile(e.target.files?.[0] ?? null);
-              setState({ kind: "idle" });
-            }}
-            className="rounded border border-slate-300 p-2 text-sm file:mr-3 file:rounded file:border-0 file:bg-slate-100 file:px-3 file:py-1"
+            onChange={(e) => pick(e.target.files?.[0] ?? null)}
+            className="sr-only"
           />
         </label>
-        <label className="grid gap-1 text-sm">
-          <span className="font-medium">Data de recebimento</span>
-          <input
-            type="date"
-            value={receivedOn}
-            onChange={(e) => setReceivedOn(e.target.value)}
-            required
-            className="rounded border border-slate-300 p-2"
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={sending}
-          className="rounded bg-slate-900 px-5 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
-        >
-          {sending ? "Processando…" : "Enviar"}
-        </button>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <label className="grid gap-1 text-sm">
+            <span className="font-medium text-ink">Data de recebimento</span>
+            <input
+              type="date"
+              value={receivedOn}
+              onChange={(e) => setReceivedOn(e.target.value)}
+              required
+              className="rounded-md border border-stone-300 bg-surface px-3 py-2 font-mono"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={sending}
+            className="rounded-md bg-ink px-6 py-2.5 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50"
+          >
+            {sending ? "Processando…" : "Enviar e validar"}
+          </button>
+        </div>
       </form>
 
       {state.kind === "error" && (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           {state.message}
           {state.uploadId !== undefined && (
             <>
@@ -150,14 +181,14 @@ function MappingPanel({
   const valid = missing.length === 0 && repeated.length === 0;
 
   return (
-    <section className="space-y-4 rounded-lg border border-amber-200 bg-amber-50 p-6">
+    <section className="space-y-4 rounded-xl border border-amber-200 bg-amber-50 p-6">
       <div>
         <h2 className="font-semibold">Confirme as colunas</h2>
-        <p className="text-sm text-slate-700">{data.message} Indique o que cada coluna contém. Nada é gravado antes da confirmação.</p>
+        <p className="text-sm text-stone-700">{data.message} Indique o que cada coluna contém. Nada é gravado antes da confirmação.</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="text-left text-slate-600">
+          <thead className="text-left text-stone-600">
             <tr>
               <th className="py-2 pr-4">Coluna enviada</th>
               <th className="py-2 pr-4">Exemplos</th>
@@ -168,14 +199,14 @@ function MappingPanel({
             {data.headers.map((header, col) => (
               <tr key={header} className="border-t border-amber-200">
                 <td className="py-2 pr-4 font-medium">{header}</td>
-                <td className="py-2 pr-4 text-slate-600">
+                <td className="py-2 pr-4 text-stone-600">
                   {data.preview.map((row) => row[col]).filter(Boolean).join(" · ") || "—"}
                 </td>
                 <td className="py-2">
                   <select
                     value={draft[header] ?? "ignore"}
                     onChange={(e) => onChange({ ...draft, [header]: e.target.value })}
-                    className="rounded border border-slate-300 bg-white p-1"
+                    className="rounded border border-stone-300 bg-white p-1"
                   >
                     <option value="ignore">Ignorar</option>
                     {Object.entries(data.fields).map(([field, label]) => (
@@ -202,11 +233,11 @@ function MappingPanel({
           type="button"
           disabled={!valid}
           onClick={onConfirm}
-          className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          className="rounded-md bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50"
         >
           Confirmar e processar
         </button>
-        <button type="button" onClick={onCancel} className="rounded px-4 py-2 text-sm text-slate-700 hover:bg-amber-100">
+        <button type="button" onClick={onCancel} className="rounded px-4 py-2 text-sm text-stone-700 hover:bg-amber-100">
           Cancelar
         </button>
       </div>

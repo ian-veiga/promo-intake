@@ -1,110 +1,165 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { SparkIcon } from "@/app/_components/ui";
 import { dateBR, money, reasonLabel } from "@/lib/format";
+import { STATUS, STATUS_ORDER } from "@/lib/status";
 import type { ReceivedRow, Status } from "@/lib/types";
 
-const TABS: { status: Status; label: string }[] = [
-  { status: "registered", label: "Cadastradas" },
-  { status: "review", label: "Em revisão" },
-  { status: "rejected", label: "Rejeitadas" },
-];
-
-const ACCENT: Record<Status, { border: string; chip: string; dot: string }> = {
-  registered: { border: "border-l-emerald-400", chip: "bg-emerald-50 text-emerald-800", dot: "bg-emerald-500" },
-  review: { border: "border-l-amber-400", chip: "bg-amber-100 text-amber-900", dot: "bg-amber-500" },
-  rejected: { border: "border-l-red-400", chip: "bg-red-100 text-red-800", dot: "bg-red-500" },
+type Props = {
+  rows: ReceivedRow[];
+  initialTab?: Status;
+  showUpload?: boolean; // results page: rows from several batches, so each card links to its batch
 };
 
-export function RowsTabs({ rows }: { rows: ReceivedRow[] }) {
-  const [tab, setTab] = useState<Status>(rows.some((r) => r.status === "review") ? "review" : "registered");
+export function RowsTabs({ rows, initialTab, showUpload = false }: Props) {
+  const [tab, setTab] = useState<Status>(
+    initialTab ?? (rows.some((r) => r.status === "review") ? "review" : "registered"),
+  );
   const visible = rows.filter((r) => r.status === tab);
 
+  function select(status: Status) {
+    setTab(status);
+    // Keep the tab in the URL (deep link, back button) without a server round trip.
+    const params = new URLSearchParams(window.location.search);
+    params.set("tab", status);
+    window.history.replaceState(null, "", `?${params.toString()}`);
+  }
+
   return (
-    <section className="space-y-3">
-      <div role="tablist" className="flex gap-1 border-b border-slate-200">
-        {TABS.map((t) => {
-          const n = rows.filter((r) => r.status === t.status).length;
+    <section className="space-y-4">
+      <div role="tablist" aria-label="Situação das linhas" className="flex flex-wrap gap-2">
+        {STATUS_ORDER.map((status) => {
+          const n = rows.filter((r) => r.status === status).length;
+          const active = tab === status;
           return (
             <button
-              key={t.status}
+              key={status}
               role="tab"
-              aria-selected={tab === t.status}
-              onClick={() => setTab(t.status)}
-              className={`-mb-px border-b-2 px-4 py-2 text-sm ${
-                tab === t.status ? "border-slate-900 font-medium" : "border-transparent text-slate-500 hover:text-slate-800"
+              id={`tab-${status}`}
+              aria-selected={active}
+              aria-controls="painel-linhas"
+              onClick={() => select(status)}
+              className={`flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm transition-colors ${
+                active ? "border-ink bg-ink text-white" : "border-line bg-surface text-stone-700 hover:border-stone-400"
               }`}
             >
-              <span aria-hidden className={`mr-2 inline-block size-2 rounded-full ${ACCENT[t.status].dot}`} />
-              {t.label} <span className="tabular-nums text-slate-400">({n})</span>
+              <span aria-hidden className={`size-2 rounded-full ${STATUS[status].dot}`} />
+              <span className={active ? "font-medium" : ""}>{STATUS[status].label}</span>
+              <span className={`font-mono tabular-nums ${active ? "text-stone-300" : "text-stone-400"}`}>{n}</span>
             </button>
           );
         })}
       </div>
-      {visible.length === 0 ? (
-        <p className="py-6 text-sm text-slate-500">Nenhuma linha nesta aba.</p>
-      ) : (
-        <ul className="space-y-2">
-          {visible.map((row) => (
-            <RowCard key={row.id} row={row} />
-          ))}
-        </ul>
-      )}
+
+      <div id="painel-linhas" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        {visible.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-line px-6 py-10 text-center text-sm text-stone-500">
+            Nenhuma linha {STATUS[tab].singular} {showUpload ? "no filtro atual" : "neste lote"}.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {visible.map((row) => (
+              <RowCard key={row.id} row={row} showUpload={showUpload} />
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }
 
-function RowCard({ row }: { row: ReceivedRow }) {
+function RowCard({ row, showUpload }: { row: ReceivedRow; showUpload: boolean }) {
   const [open, setOpen] = useState(false);
   const primary = row.row_reasons[0];
   const explanation = primary?.ai_explanation;
-  const product = row.product_code ?? (row.suggested_product_code ? `${row.suggested_product_code} (sugerido)` : "—");
+  const tone = STATUS[row.status];
+  const price = row.promo_price !== null ? money(row.promo_price) : row.raw.preco_promocional || "—";
 
   return (
-    <li className={`rounded-lg border border-l-4 border-slate-200 bg-white p-4 text-sm ${ACCENT[row.status].border}`}>
-      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-        <span className="font-mono font-medium">{row.source_row_id ?? `linha ${row.line_number}`}</span>
-        <span>
-          {product} · {row.description ?? row.raw.descricao_produto ?? "—"}
-        </span>
-        <span>Filial {row.branch_code ?? "—"}</span>
-        <span className="tabular-nums">{row.promo_price !== null ? money(row.promo_price) : row.raw.preco_promocional || "—"}</span>
-        <span>
-          {dateBR(row.start_date)} → {dateBR(row.end_date)}
-        </span>
-        <span className="text-slate-500">{row.requester ?? "—"}</span>
-        {row.decided_by === "human" && (
-          <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">decidido na revisão</span>
-        )}
+    <li className={`rounded-lg border border-l-4 border-line bg-surface p-4 text-sm ${tone.border}`}>
+      <div className="grid gap-x-6 gap-y-2 md:grid-cols-[7rem_minmax(0,1fr)_auto]">
+        <div className="font-mono text-xs leading-5 text-stone-500">
+          <div className="text-sm font-medium text-ink">{row.source_row_id ?? `linha ${row.line_number}`}</div>
+          {showUpload && (
+            <Link href={`/lotes/${row.upload_id}`} className="underline decoration-stone-300 underline-offset-2 hover:text-ink">
+              lote #{row.upload_id}
+            </Link>
+          )}
+        </div>
+
+        <div className="min-w-0">
+          <p className="font-medium text-ink">
+            <span className="font-mono text-stone-500">
+              {row.product_code ?? (row.suggested_product_code ? `${row.suggested_product_code}?` : "—")}
+            </span>{" "}
+            {row.description ?? row.raw.descricao_produto ?? "—"}
+          </p>
+          <p className="mt-0.5 text-stone-600">
+            Filial <span className="font-mono">{row.branch_code ?? "—"}</span>
+            <span className="mx-2 text-stone-300">·</span>
+            {dateBR(row.start_date)} → {dateBR(row.end_date)}
+            <span className="mx-2 text-stone-300">·</span>
+            {row.requester ?? "—"}
+          </p>
+        </div>
+
+        <div className="flex items-start gap-2 md:justify-end">
+          <span className="text-base font-semibold tabular-nums text-ink">{price}</span>
+          {row.decided_by === "human" && (
+            <span className="rounded bg-stone-100 px-2 py-0.5 text-xs text-stone-600">decidido na revisão</span>
+          )}
+        </div>
       </div>
 
+      {row.suggested_product_code && !row.product_code && (
+        <p className="mt-2 text-stone-600">
+          Código sugerido pela descrição: <span className="font-mono font-medium text-ink">{row.suggested_product_code}</span>
+        </p>
+      )}
+
       {primary && (
-        <div className="mt-2 space-y-1">
-          <p>
-            <span className={`mr-2 rounded px-2 py-0.5 text-xs font-medium ${ACCENT[row.status].chip}`}>
+        <div className="mt-3 space-y-2">
+          <p className="flex flex-wrap items-baseline gap-2">
+            <span className={`rounded px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${tone.chip}`}>
               {reasonLabel(primary.code)}
             </span>
-            {primary.message}
+            <span className="text-stone-800">{primary.message}</span>
           </p>
-          {explanation && <p className="text-slate-600">💬 {explanation}</p>}
+          {explanation && (
+            <p className="flex gap-2 rounded-md bg-stone-50 px-3 py-2 text-stone-700">
+              <SparkIcon className="mt-0.5 size-4 shrink-0 text-stone-500" />
+              <span>
+                <span className="sr-only">Explicação gerada por IA: </span>
+                {explanation}
+              </span>
+            </p>
+          )}
         </div>
       )}
-      {row.decision_note && <p className="mt-1 text-slate-600">Nota da revisão: {row.decision_note}</p>}
+      {row.decision_note && <p className="mt-2 text-stone-600">Nota da revisão: {row.decision_note}</p>}
 
       {(row.row_reasons.length > 1 || row.normalization_notes.length > 0) && (
-        <button onClick={() => setOpen(!open)} className="mt-2 text-xs text-blue-700 hover:underline">
-          {open ? "Ocultar detalhes" : `Ver detalhes (${row.row_reasons.length} motivo(s), ${row.normalization_notes.length} ajuste(s))`}
+        <button
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          className="mt-3 text-xs font-medium text-stone-600 underline decoration-stone-300 underline-offset-2 hover:text-ink"
+        >
+          {open
+            ? "Ocultar detalhes"
+            : `Ver detalhes (${row.row_reasons.length} motivo(s), ${row.normalization_notes.length} ajuste(s) de formato)`}
         </button>
       )}
       {open && (
-        <div className="mt-2 space-y-2 border-t border-slate-100 pt-2 text-xs">
+        <div className="mt-2 space-y-2 border-t border-line pt-2 text-xs">
           {row.row_reasons.length > 0 && (
             <ul className="space-y-1">
               {row.row_reasons.map((r, i) => (
                 <li key={i}>
-                  <span className={r.severity === "reject" ? "text-red-700" : "text-amber-700"}>
+                  <span className={r.severity === "reject" ? "font-medium text-red-700" : "font-medium text-amber-800"}>
                     {r.severity === "reject" ? "Rejeição" : "Revisão"}
                   </span>{" "}
                   · {r.message}
@@ -113,7 +168,7 @@ function RowCard({ row }: { row: ReceivedRow }) {
             </ul>
           )}
           {row.normalization_notes.length > 0 && (
-            <ul className="text-slate-500">
+            <ul className="text-stone-500">
               {row.normalization_notes.map((n, i) => (
                 <li key={i}>Ajuste de formato: {n}</li>
               ))}
@@ -158,46 +213,50 @@ function ReviewActions({ rowId }: { rowId: number }) {
   }
 
   return (
-    <div className="mt-3 space-y-2">
-      <div className="flex flex-wrap gap-2">
+    <div className="mt-4 space-y-2 border-t border-line pt-3">
+      <div className="flex flex-wrap items-center gap-2">
         <button
           disabled={busy}
           onClick={() => void act("approve")}
-          className="rounded bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-600 disabled:opacity-50"
+          className="rounded-md bg-emerald-700 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
         >
-          Aprovar
+          {busy && !rejecting ? "Salvando…" : "Aprovar e cadastrar"}
         </button>
         {!rejecting ? (
           <button
             disabled={busy}
             onClick={() => setRejecting(true)}
-            className="rounded border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+            className="rounded-md border border-red-300 bg-surface px-4 py-2 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
           >
             Rejeitar
           </button>
         ) : (
           <form
-            className="flex flex-wrap gap-2"
+            className="flex flex-wrap items-center gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               void act("reject");
             }}
           >
+            <label className="sr-only" htmlFor={`nota-${rowId}`}>
+              Motivo da rejeição
+            </label>
             <input
+              id={`nota-${rowId}`}
               autoFocus
               required
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Motivo da rejeição (obrigatório)"
-              className="w-72 rounded border border-slate-300 px-2 py-1 text-xs"
+              className="w-72 rounded-md border border-stone-300 bg-surface px-3 py-2 text-xs"
             />
             <button
               disabled={busy || !note.trim()}
-              className="rounded bg-red-700 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+              className="rounded-md bg-red-700 px-4 py-2 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-50"
             >
-              Confirmar rejeição
+              {busy ? "Salvando…" : "Confirmar rejeição"}
             </button>
-            <button type="button" onClick={() => setRejecting(false)} className="px-2 text-xs text-slate-600">
+            <button type="button" onClick={() => setRejecting(false)} className="px-2 py-2 text-xs text-stone-600 hover:text-ink">
               Cancelar
             </button>
           </form>

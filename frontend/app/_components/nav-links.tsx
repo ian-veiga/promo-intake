@@ -3,33 +3,34 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export type NavItem = { href: string; label: string };
+export type NavItem = { href: string; label: string; also?: string[] };
 
-// Batch pages (/lotes/*) are reached from the upload page, so they highlight "Enviar planilha".
-function isActive(href: string, pathname: string): boolean {
-  if (href === "/") return pathname === "/" || pathname.startsWith("/lotes");
-  return pathname === href || pathname.startsWith(`${href}/`);
+function isActive(item: NavItem, pathname: string): boolean {
+  const prefixes = [item.href, ...(item.also ?? [])];
+  if (item.href === "/") return pathname === "/";
+  return prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
 export function NavLinksView({ items, pathname }: { items: NavItem[]; pathname: string }) {
   return (
-    <div className="flex gap-1 text-sm">
+    <ul className="flex flex-wrap gap-1 text-sm">
       {items.map((item) => {
-        const active = isActive(item.href, pathname);
+        const active = isActive(item, pathname);
         return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={active ? "page" : undefined}
-            className={`rounded-md px-3 py-1.5 transition-colors ${
-              active ? "bg-slate-900 font-medium text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-            }`}
-          >
-            {item.label}
-          </Link>
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={`block rounded-md px-3 py-2 transition-colors ${
+                active ? "bg-paper font-medium text-ink" : "text-stone-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              {item.label}
+            </Link>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }
 

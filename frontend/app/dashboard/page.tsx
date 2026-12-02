@@ -5,6 +5,7 @@ import { reasonLabel } from "@/lib/format";
 import type { UploadSummary } from "@/lib/types";
 
 import { StatCard } from "../_components/stat-card";
+import { PageHeader, SectionLabel, Skeleton } from "../_components/ui";
 
 // Every number on this page comes from a dashboard_* SQL function (supabase/migrations/004_dashboard.sql).
 // "Ver origem" shows that function's SQL as stored in the database (dashboard_sources()).
@@ -21,13 +22,18 @@ type Source = { name: string; definition: string };
 export default function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   return (
     <div className="space-y-8">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-        <p className="text-sm text-slate-600">
-          Todos os números vêm de funções SQL no banco. Clique em <strong>ver origem</strong> para ver a consulta.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-slate-500">Carregando…</p>}>
+      <PageHeader eyebrow="Dashboard" title="Promoções recebidas: o que entrou e o que travou">
+        Todos os números vêm de funções SQL no banco. Em cada bloco, <strong>ver origem</strong> mostra a consulta exata.
+      </PageHeader>
+      <Suspense
+        fallback={
+          <div className="space-y-6">
+            <Skeleton className="h-20" />
+            <Skeleton className="h-32" />
+            <Skeleton className="h-72" />
+          </div>
+        }
+      >
         <DashboardContent searchParams={searchParams} />
       </Suspense>
     </div>
@@ -81,119 +87,136 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Record
   const topBranch = branches[0];
   const topRequester = requesters.find((r) => r.exceptions > 0);
 
+  const listLink = (status: string) => `/resultados?tab=${status}${f.upload ? `&lote=${f.upload}` : ""}`;
+  const otherFilters = Boolean(f.branch || f.product || f.from || f.to);
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <form
         method="get"
-        className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto_auto_auto] lg:items-end"
+        className="grid gap-3 rounded-xl border border-line bg-surface p-4 text-sm sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto_auto_auto] lg:items-end"
       >
         <FilterSelect name="upload" label="Lote" value={f.upload} options={uploads.map((u) => [String(u.upload_id), `#${u.upload_id} · ${u.file_name}`])} />
         <FilterSelect name="branch" label="Filial" value={f.branch} options={branchList.map((b) => [b.code, `${b.code} · ${b.name}`])} />
         <FilterSelect name="product" label="Produto" value={f.product} options={productList.map((p) => [p.code, `${p.code} · ${p.description}`])} />
         <label className="grid gap-1">
-          <span className="text-slate-600">De</span>
-          <input type="date" name="from" defaultValue={f.from} className="rounded-md border border-slate-300 p-1.5" />
+          <span className="text-stone-600">De</span>
+          <input type="date" name="from" defaultValue={f.from} className="rounded-md border border-stone-300 px-2 py-1.5 font-mono" />
         </label>
         <label className="grid gap-1">
-          <span className="text-slate-600">Até</span>
-          <input type="date" name="to" defaultValue={f.to} className="rounded-md border border-slate-300 p-1.5" />
+          <span className="text-stone-600">Até</span>
+          <input type="date" name="to" defaultValue={f.to} className="rounded-md border border-stone-300 px-2 py-1.5 font-mono" />
         </label>
         <div className="flex gap-2">
-          <button className="rounded-md bg-slate-900 px-4 py-2 font-medium text-white hover:bg-slate-700">Filtrar</button>
-          <a href="/dashboard" className="rounded-md px-3 py-2 text-slate-600 hover:bg-slate-100">
+          <button className="rounded-md bg-ink px-4 py-2 font-medium text-white hover:bg-stone-700">Filtrar</button>
+          <a href="/dashboard" className="rounded-md px-3 py-2 text-stone-600 hover:bg-stone-100">
             Limpar
           </a>
         </div>
       </form>
       {periodActive && (
-        <p className="-mt-6 text-xs text-slate-500">
+        <p className="-mt-8 text-xs text-stone-500">
           Filtro de período ativo: entram as linhas cuja promoção se sobrepõe ao período. Linhas sem datas válidas ficam de
           fora.
         </p>
       )}
 
-      <section className="space-y-2">
-        <div className="grid gap-3 sm:grid-cols-4">
-          <StatCard label="Recebidas" value={k.received} />
-          <StatCard label="Cadastradas" value={k.registered} tone="emerald" />
-          <StatCard label="Em revisão" value={k.review} tone="amber" />
-          <StatCard label="Rejeitadas" value={k.rejected} tone="red" />
+      <section className="space-y-3">
+        <SectionLabel n="01">Resumo</SectionLabel>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard label="Recebidas" value={k.received} index={0} />
+          {/* The lists page only filters by batch, so cards link there only when no other filter is set. */}
+          <StatCard label="Cadastradas" value={k.registered} status="registered" href={otherFilters ? undefined : listLink("registered")} index={1} />
+          <StatCard label="Em revisão" value={k.review} status="review" href={otherFilters ? undefined : listLink("review")} index={2} />
+          <StatCard label="Rejeitadas" value={k.rejected} status="rejected" href={otherFilters ? undefined : listLink("rejected")} index={3} />
         </div>
-        <p className={`text-xs ${k.check_ok ? "text-slate-500" : "font-medium text-red-700"}`}>
+        <p className={`text-xs ${k.check_ok ? "text-stone-500" : "font-medium text-red-700"}`}>
           Conferência: {k.received} = {k.registered} + {k.review} + {k.rejected} {k.check_ok ? "✓" : "— não confere!"}
         </p>
         <Origin sql={sql.dashboard_kpis} also={sql.dashboard_rows} />
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Rejeições por motivo principal</h2>
-        {reasons.length === 0 ? (
-          <p className="text-sm text-slate-500">Nenhuma rejeição no filtro atual.</p>
-        ) : (
-          <RejectionBars data={reasons} total={k.rejected} />
-        )}
-        <Origin sql={sql.dashboard_rejections_by_reason} also={sql.dashboard_rows}>
-          <table className="mt-2 text-xs">
-            <tbody>
-              {reasons.map((r) => (
-                <tr key={r.reason}>
-                  <td className="pr-4 font-mono">{r.reason}</td>
-                  <td className="tabular-nums">{r.total}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Origin>
-      </section>
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <section className="space-y-3">
+          <SectionLabel n="02" aside={`${k.rejected} rejeitadas`}>
+            Por que as linhas foram rejeitadas
+          </SectionLabel>
+          {reasons.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-line px-6 py-10 text-center text-sm text-stone-500">
+              Nenhuma rejeição no filtro atual.
+            </p>
+          ) : (
+            <RejectionBars data={reasons} total={k.rejected} />
+          )}
+          <Origin sql={sql.dashboard_rejections_by_reason} also={sql.dashboard_rows}>
+            <table className="mt-2 text-xs">
+              <tbody>
+                {reasons.map((r) => (
+                  <tr key={r.reason}>
+                    <td className="pr-4 font-mono">{r.reason}</td>
+                    <td className="font-mono tabular-nums">{r.total}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Origin>
+        </section>
 
-      <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Insights</h2>
-        <Insight
-          {...(categories.length
-            ? {
-                metric: fmtPct(categories[0].avg_discount_pct),
-                title: `Maior desconto médio: ${categories[0].category}`,
-                detail: `Sobre o preço atual, em ${categories[0].promotions} promoções cadastradas.`,
-              }
-            : { title: "Ainda não há promoções cadastradas no filtro atual." })}
-          sql={sql.dashboard_avg_discount_by_category}
-        >
-          <MiniTable
-            head={["Categoria", "Promoções", "Desconto médio"]}
-            rows={categories.map((c) => [c.category, String(c.promotions), fmtPct(c.avg_discount_pct)])}
-          />
-        </Insight>
-        <Insight
-          {...(topBranch && topBranch.exceptions > 0
-            ? {
-                metric: fmtPct(topBranch.exception_rate_pct),
-                title: `Filial ativa com maior taxa de exceções: ${topBranch.branch_code} · ${topBranch.branch_name}`,
-                detail: `${topBranch.exceptions} de ${topBranch.received} linhas foram para revisão ou rejeição.`,
-              }
-            : { title: "Nenhuma exceção em filiais ativas no filtro atual." })}
-          sql={sql.dashboard_branch_exception_rate}
-        >
-          <MiniTable
-            head={["Filial", "Linhas", "Exceções", "Taxa"]}
-            rows={branches.map((b) => [`${b.branch_code} · ${b.branch_name}`, String(b.received), String(b.exceptions), fmtPct(b.exception_rate_pct)])}
-          />
-        </Insight>
-        <Insight
-          {...(topRequester
-            ? {
-                metric: String(topRequester.exceptions),
-                title: `Solicitante com mais exceções: ${topRequester.requester}`,
-                detail: `${topRequester.exceptions} de ${topRequester.received} linhas enviadas foram para revisão ou rejeição.`,
-              }
-            : { title: "Nenhuma exceção por solicitante no filtro atual." })}
-          sql={sql.dashboard_requester_exceptions}
-        >
-          <MiniTable
-            head={["Solicitante", "Linhas", "Exceções"]}
-            rows={requesters.map((r) => [r.requester, String(r.received), String(r.exceptions)])}
-          />
-        </Insight>
-      </section>
+        <section className="space-y-3">
+          <SectionLabel n="03">Insights</SectionLabel>
+          <Insight
+            {...(topBranch && topBranch.exceptions > 0
+              ? {
+                  metric: fmtPct(topBranch.exception_rate_pct),
+                  title: `Filial com mais exceções: ${topBranch.branch_code} · ${topBranch.branch_name}`,
+                  detail: `${topBranch.exceptions} de ${topBranch.received} linhas foram para revisão ou rejeição (só filiais ativas).`,
+                }
+              : { title: "Nenhuma exceção em filiais ativas no filtro atual." })}
+            sql={sql.dashboard_branch_exception_rate}
+          >
+            <MiniTable
+              head={["Filial", "Linhas", "Exceções", "Taxa"]}
+              rows={branches.map((b) => [`${b.branch_code} · ${b.branch_name}`, String(b.received), String(b.exceptions), fmtPct(b.exception_rate_pct)])}
+            />
+          </Insight>
+          <Insight
+            {...(categories.length
+              ? {
+                  metric: fmtPct(categories[0].avg_discount_pct),
+                  title: `Maior desconto médio: ${categories[0].category}`,
+                  detail: `Sobre o preço atual, em ${categories[0].promotions} promoções cadastradas.`,
+                }
+              : { title: "Ainda não há promoções cadastradas no filtro atual." })}
+            sql={sql.dashboard_avg_discount_by_category}
+          >
+            <MiniTable
+              head={["Categoria", "Promoções", "Desconto médio"]}
+              rows={categories.map((c) => [c.category, String(c.promotions), fmtPct(c.avg_discount_pct)])}
+            />
+          </Insight>
+          <Insight
+            {...(topRequester
+              ? {
+                  metric: String(topRequester.exceptions),
+                  title: `Solicitante com mais exceções: ${topRequester.requester}`,
+                  detail: `${topRequester.exceptions} de ${topRequester.received} linhas enviadas foram para revisão ou rejeição.`,
+                }
+              : { title: "Nenhuma exceção por solicitante no filtro atual." })}
+            sql={sql.dashboard_requester_exceptions}
+          >
+            <MiniTable
+              head={["Solicitante", "Linhas", "Exceções"]}
+              rows={requesters.map((r) => [r.requester, String(r.received), String(r.exceptions)])}
+            />
+          </Insight>
+        </section>
+      </div>
+
+      <footer className="border-t border-line pt-4 text-xs text-stone-500">
+        Fonte: Supabase (Postgres), funções <span className="font-mono">dashboard_*</span> em{" "}
+        <span className="font-mono">supabase/migrations/004_dashboard.sql</span>. Os números são recalculados a cada carregamento
+        da página.
+      </footer>
     </div>
   );
 }
@@ -205,8 +228,8 @@ function fmtPct(v: number | string): string {
 function FilterSelect({ name, label, value, options }: { name: string; label: string; value?: string; options: [string, string][] }) {
   return (
     <label className="grid gap-1">
-      <span className="text-slate-600">{label}</span>
-      <select name={name} defaultValue={value ?? ""} className="w-full rounded-md border border-slate-300 bg-white p-1.5">
+      <span className="text-stone-600">{label}</span>
+      <select name={name} defaultValue={value ?? ""} className="w-full rounded-md border border-stone-300 bg-surface px-2 py-1.5">
         <option value="">Todos</option>
         {options.map(([v, l]) => (
           <option key={v} value={v}>
@@ -218,35 +241,42 @@ function FilterSelect({ name, label, value, options }: { name: string; label: st
   );
 }
 
-// Single-series horizontal bars: one hue, direct value labels, hover tooltip, no legend.
+// Single-series horizontal bars: one hue (red = rejected, same as the KPI card), direct value labels, no legend.
 function RejectionBars({ data, total }: { data: ReasonCount[]; total: number }) {
   const max = Math.max(...data.map((d) => d.total));
   return (
-    <div className="space-y-0.5 rounded-xl border border-slate-200 bg-white p-4" role="img" aria-label={`Rejeições por motivo, total ${total}`}>
-      {data.map((d) => (
-        <div key={d.reason} className="group grid grid-cols-[12rem_1fr_3rem] items-center gap-3 py-1 text-sm" title={`${reasonLabel(d.reason)}: ${d.total}`}>
-          <span className="truncate text-slate-700">{reasonLabel(d.reason)}</span>
-          <div className="h-5">
-            <div
-              className="h-full rounded-r-[4px] bg-red-500 transition-opacity group-hover:opacity-80"
-              style={{ width: `${(d.total / max) * 100}%` }}
-            />
-          </div>
-          <span className="text-right tabular-nums text-slate-700">{d.total}</span>
-        </div>
-      ))}
-      <p className="pt-2 text-xs text-slate-500">Soma das barras = {total} rejeitadas (mesmo número do indicador).</p>
-    </div>
+    <figure className="rounded-xl border border-line bg-surface p-4" aria-label={`Rejeições por motivo principal, total ${total}`}>
+      <ul className="space-y-1.5">
+        {data.map((d, i) => (
+          <li key={d.reason} className="grid grid-cols-[minmax(0,11rem)_1fr_2.5rem] items-center gap-3 text-sm" title={`${reasonLabel(d.reason)}: ${d.total}`}>
+            <span className="truncate text-stone-700">{reasonLabel(d.reason)}</span>
+            <span className="h-4 rounded-sm bg-stone-100">
+              <span
+                className="block h-full origin-left animate-rise rounded-sm bg-red-600/85"
+                style={{ width: `${(d.total / max) * 100}%`, animationDelay: `${i * 30}ms` }}
+              />
+            </span>
+            <span className="text-right font-mono tabular-nums text-ink">{d.total}</span>
+          </li>
+        ))}
+      </ul>
+      <figcaption className="mt-3 text-xs text-stone-500">
+        Soma das barras = <span className="font-mono">{total}</span> rejeitadas, o mesmo número do resumo.
+      </figcaption>
+    </figure>
   );
 }
 
 function Origin({ sql, also, children }: { sql?: string; also?: string; children?: React.ReactNode }) {
   return (
-    <details className="text-xs text-slate-600">
-      <summary className="cursor-pointer text-blue-700 hover:underline">ver origem</summary>
+    <details className="group text-xs text-stone-600">
+      <summary className="inline-flex items-center gap-1 font-medium text-stone-600 hover:text-ink">
+        <span aria-hidden className="font-mono transition-transform group-open:rotate-90">›</span>
+        ver origem
+      </summary>
       {children}
       {[sql, also].filter(Boolean).map((s, i) => (
-        <pre key={i} className="mt-2 overflow-x-auto rounded bg-slate-900 p-3 text-[11px] leading-relaxed text-slate-100">
+        <pre key={i} className="mt-2 overflow-x-auto rounded-lg bg-ink p-3 font-mono text-[11px] leading-relaxed text-stone-100">
           {s}
         </pre>
       ))}
@@ -268,16 +298,16 @@ function Insight({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+    <article className="space-y-3 rounded-xl border border-line bg-surface p-4">
       <div className="flex items-start gap-4">
-        {metric && <div className="min-w-20 text-3xl font-semibold tracking-tight tabular-nums">{metric}</div>}
+        {metric && <div className="w-24 shrink-0 text-3xl font-semibold tracking-tight tabular-nums text-ink">{metric}</div>}
         <div className="space-y-0.5 pt-0.5">
-          <p className="font-medium">{title}</p>
-          {detail && <p className="text-sm text-slate-600">{detail}</p>}
+          <h3 className="font-medium text-ink">{title}</h3>
+          {detail && <p className="text-sm text-stone-600">{detail}</p>}
         </div>
       </div>
       <Origin sql={sql}>{children}</Origin>
-    </div>
+    </article>
   );
 }
 
@@ -286,7 +316,7 @@ function MiniTable({ head, rows }: { head: string[]; rows: string[][] }) {
   return (
     <table className="mt-2 text-xs">
       <thead>
-        <tr className="text-left text-slate-500">
+        <tr className="text-left text-stone-500">
           {head.map((h) => (
             <th key={h} className="pr-6">
               {h}
@@ -298,7 +328,7 @@ function MiniTable({ head, rows }: { head: string[]; rows: string[][] }) {
         {rows.map((r, i) => (
           <tr key={i}>
             {r.map((c, j) => (
-              <td key={j} className="pr-6 tabular-nums">
+              <td key={j} className="pr-6 font-mono tabular-nums">
                 {c}
               </td>
             ))}

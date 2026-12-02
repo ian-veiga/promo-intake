@@ -4,27 +4,54 @@ import { Suspense } from "react";
 
 import { select } from "@/lib/db";
 import { dateBR, dateTimeBR, todayRecife } from "@/lib/format";
+import { STATUS, STATUS_ORDER } from "@/lib/status";
 import type { UploadSummary } from "@/lib/types";
 
+import { PageHeader, Panel, SectionLabel, Skeleton } from "./_components/ui";
 import { UploadForm } from "./upload-form";
+
+const OUTCOMES = [
+  { status: "registered", text: "Tudo certo: vai direto para a tabela do ERP." },
+  { status: "review", text: "Dá para cadastrar, mas há risco. Uma pessoa aprova ou rejeita." },
+  { status: "rejected", text: "Impossível cadastrar como veio. O motivo diz o que corrigir." },
+] as const;
 
 export default function Home() {
   return (
-    <div className="space-y-10">
-      <section className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Enviar planilha de promoções</h1>
-        <p className="max-w-2xl text-slate-600">
-          Cada linha é classificada como <strong>cadastrada</strong>, <strong>em revisão</strong> ou{" "}
-          <strong>rejeitada</strong>, sempre com o motivo. A data de recebimento é usada para saber se uma promoção já
-          terminou (para o arquivo de exemplo, use 30/11/2026).
-        </p>
-      </section>
-      <Suspense fallback={<div className="h-28 animate-pulse rounded-lg bg-slate-100" />}>
-        <FormWithToday />
-      </Suspense>
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Lotes recentes</h2>
-        <Suspense fallback={<p className="text-sm text-slate-500">Carregando…</p>}>
+    <div className="space-y-12">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="space-y-6">
+          <PageHeader eyebrow="Passo 1" title="Enviar planilha de promoções">
+            Envie o CSV do time comercial. Cada linha é conferida contra o cadastro de produtos e filiais e cai em uma de
+            três listas, sempre com o motivo. A data de recebimento decide o que já terminou (para o arquivo de exemplo,
+            use 30/11/2026).
+          </PageHeader>
+          <Suspense fallback={<Skeleton className="h-52" />}>
+            <FormWithToday />
+          </Suspense>
+        </div>
+
+        <aside className="space-y-3 lg:pt-8">
+          <p className="font-mono text-xs uppercase tracking-[0.14em] text-stone-500">O que acontece com cada linha</p>
+          <ul className="space-y-2">
+            {OUTCOMES.map((o) => (
+              <li key={o.status} className={`rounded-lg border p-3 text-sm ${STATUS[o.status].box}`}>
+                <p className={`flex items-center gap-2 font-medium ${STATUS[o.status].text}`}>
+                  <span aria-hidden className={`size-2 rounded-full ${STATUS[o.status].dot}`} />
+                  {STATUS[o.status].label}
+                </p>
+                <p className="mt-1 text-stone-700">{o.text}</p>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      </div>
+
+      <section className="space-y-4">
+        <SectionLabel n="Passo 2" aside={<Link href="/resultados" className="hover:text-ink">Ver todos os resultados →</Link>}>
+          Lotes enviados
+        </SectionLabel>
+        <Suspense fallback={<Skeleton className="h-32" />}>
           <RecentUploads />
         </Suspense>
       </section>
@@ -44,43 +71,41 @@ async function RecentUploads() {
     uploads = await select<UploadSummary>("v_upload_summary", { select: "*", order: "upload_id.desc", limit: "10" });
   } catch (err) {
     console.error(err);
-    return <p className="text-sm text-red-700">Não foi possível carregar os lotes.</p>;
+    return <p className="text-sm text-red-700">Não foi possível carregar os lotes. Recarregue a página.</p>;
   }
-  if (uploads.length === 0) return <p className="text-sm text-slate-500">Nenhum lote enviado ainda.</p>;
+  if (uploads.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-line px-6 py-10 text-center text-sm text-stone-500">
+        Nenhum lote enviado ainda. Envie a primeira planilha acima.
+      </p>
+    );
+  }
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-      <table className="w-full text-sm">
-        <thead className="bg-slate-50 text-left text-slate-600">
-          <tr>
-            <th className="px-4 py-2">Lote</th>
-            <th className="px-4 py-2">Arquivo</th>
-            <th className="px-4 py-2">Recebido em</th>
-            <th className="px-4 py-2">Enviado</th>
-            <th className="px-4 py-2 text-right">Linhas</th>
-            <th className="px-4 py-2 text-right">Cadastradas</th>
-            <th className="px-4 py-2 text-right">Em revisão</th>
-            <th className="px-4 py-2 text-right">Rejeitadas</th>
-          </tr>
-        </thead>
-        <tbody>
-          {uploads.map((u) => (
-            <tr key={u.upload_id} className="border-t border-slate-100">
-              <td className="px-4 py-2">
-                <Link href={`/lotes/${u.upload_id}`} className="font-medium text-blue-700 hover:underline">
-                  #{u.upload_id}
-                </Link>
-              </td>
-              <td className="px-4 py-2">{u.file_name}</td>
-              <td className="px-4 py-2">{dateBR(u.received_on)}</td>
-              <td className="px-4 py-2">{dateTimeBR(u.uploaded_at)}</td>
-              <td className="px-4 py-2 text-right tabular-nums">{u.received}</td>
-              <td className="px-4 py-2 text-right tabular-nums">{u.registered}</td>
-              <td className="px-4 py-2 text-right tabular-nums">{u.review}</td>
-              <td className="px-4 py-2 text-right tabular-nums">{u.rejected}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Panel className="divide-y divide-line">
+      {uploads.map((u) => (
+        <div key={u.upload_id} className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 text-sm">
+          <Link href={`/lotes/${u.upload_id}`} className="group min-w-0 flex-1">
+            <span className="font-mono text-xs text-stone-500">Lote #{u.upload_id}</span>
+            <span className="block truncate font-medium text-ink group-hover:underline">{u.file_name}</span>
+            <span className="block text-xs text-stone-500">
+              recebido {dateBR(u.received_on)} · enviado {dateTimeBR(u.uploaded_at)} ·{" "}
+              <span className="font-mono">{u.received}</span> linhas
+            </span>
+          </Link>
+          <div className="flex flex-wrap gap-2">
+            {STATUS_ORDER.map((status) => (
+              <Link
+                key={status}
+                href={`/lotes/${u.upload_id}?tab=${status}`}
+                className={`flex items-center gap-2 rounded-md px-3 py-2 text-xs font-medium ring-1 ring-inset transition-opacity hover:opacity-80 ${STATUS[status].chip}`}
+              >
+                {STATUS[status].label}
+                <span className="font-mono tabular-nums">{u[status]}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      ))}
+    </Panel>
   );
 }
