@@ -71,23 +71,18 @@ Cinco linhas têm dois problemas (por exemplo, datas invertidas **e** abaixo do 
 Se a IA falhar, passar do tempo (20 s, 1 nova tentativa), recusar, devolver um JSON inválido, ou se `OPENAI_API_KEY` não estiver definida, o envio funciona normalmente e aparecem as mensagens fixas. Provedor: OpenAI Responses API com esquema JSON estrito; modelo em `OPENAI_MODEL` (padrão `gpt-6-luna`).
 
 ## Por que Supabase
+Escolhi o Supabase por dois motivos: é um banco relacional (Postgres), e eu já tinha experiência com ele. Os dados deste problema são relacionais por natureza (promoções ligadas a produtos, filiais e lotes).
 
-É um Postgres gerenciado com regras de verdade no banco: regra de exclusão contra sobreposição, chaves estrangeiras e checagens. Também oferece transações por meio de funções do Postgres, views para o que é calculado e um editor SQL onde qualquer número do dashboard pode ser recalculado ao vivo na apresentação. Tudo fica em SQL versionado em `supabase/migrations/`. O RLS está ligado em todas as tabelas, sem nenhuma política: só o servidor, com a chave secreta, lê ou grava, e nada no navegador acessa o banco.
+Vantagens do Supabase para este projeto:
 
-## Como conferir um número do dashboard
+- **Postgres pronto, sem servidor para manter.** O banco já vem configurado e com backup, no plano gratuito.
+- **Regras no próprio banco.** Chaves estrangeiras, checagens e uma regra contra promoções sobrepostas: o banco recusa dado errado mesmo se o código tiver um bug.
+- **Editor SQL e visualização das tabelas no navegador.** Dá para conferir qualquer número do dashboard rodando a mesma função que a tela usa.
+- **API pronta.** O Supabase já expõe as tabelas e funções por uma API, então o servidor só faz as chamadas, sem um backend extra só para ler dados.
 
-O SQL não aparece na tela: quem usa o painel é o time comercial e a diretoria, e numa versão real esses números viriam do ERP. Para rastrear um número até o banco, abra o editor SQL do Supabase e rode a mesma função que a tela chama. Os parâmetros são sempre `(lote, filial, produto, de, até)`; `null` = sem filtro.
+Só o servidor acessa o banco, com uma chave secreta guardada na Vercel; o navegador nunca fala com o Supabase.
 
-```sql
-select * from dashboard_kpis(null, null, null, null, null);                    -- recebidas, cadastradas, em revisão, rejeitadas
-select * from dashboard_rejections_by_reason(null, null, null, null, null);    -- barras de rejeição
-select * from dashboard_branch_exception_rate(null, null, null, null, null);   -- insight da filial
-select * from dashboard_avg_discount_by_category(null, null, null, null, null);
-select * from dashboard_requester_exceptions(null, null, null, null, null);
-select * from dashboard_kpis(1, 'F05', null, null, null);                      -- exemplo com filtros: lote 1, filial F05
-```
-
-Todas leem as linhas já filtradas de `dashboard_rows(...)`, definida em `supabase/migrations/004_dashboard.sql`. Para ver as linhas por trás de um número: `select * from dashboard_rows(null, null, null, null, null) where status = 'rejected';`.
+Numa versão real, a tabela `registered_promotions` daria lugar à integração com o ERP, e entrariam login e permissões por papel (quem envia, quem aprova).
 
 ## Como rodar localmente
 
